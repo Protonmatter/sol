@@ -39,9 +39,10 @@ unsupported versions rather than silently relabelling data.
   region anchors are distinct from immutable birth positions. Activity variance is an
   illustrative scalar proxy; magnetic uncertainty is unavailable and confidence is a
   heuristic score, not a calibrated probability.
-- **My Sky:** on-device observer/time calculations, geometric above-horizon grouping,
-  searchable keyboard-native object rows, selected facts, and separately disclosed event
-  status. Device civil time and UTC are explicit choices; coordinates do not imply a timezone.
+- **My Sky** shows the observing location and clock above the horizon map. Start with
+  the New York example or change location. Find an object, jump to its peak altitude
+  and use **Now** to resume live updates. Peak altitude can occur in daylight or below
+  the horizon. Choose device time or UTC in **Date & time**.
 - **Solar System:** WebGL2 and map views, catalogue-backed stars, body selection and
   independently selectable display scales. Display inflation is not physical distance.
   Moon interpolation is withheld outside its documented window; it is not a navigation
@@ -77,6 +78,11 @@ Full solar solving, Sky events/tracks and System metadata run in bounded workers
 Latest-intent scheduling cancels obsolete work and validates engine/schema/ABI/release/
 generation identities before publication. The System view retains a fixed nine-body,
 27-f64 position fast path; a local microprofile is not a cross-device performance guarantee.
+
+**Use once** and **Use device location once** keep the location in memory for this
+visit. **Save on this device** stores the entered coordinates in this browser.
+**Forget location** removes that save and restores the example. Changing location
+returns to on-device calculation.
 
 Remote Sky is optional and requires an explicitly configured recipient and session-only
 consent before either health or location/time requests. Redirects are rejected before

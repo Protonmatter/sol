@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { skyPeakUnix, formatSkyInstant } from "../../apps/web/js/skyPresentation.js";
 
 function element() {
   return {textContent:"", children:[], appendChild(child) { this.children.push(child); }};
@@ -42,4 +43,14 @@ test("lunar phase pairs geocentric directions with geocentric ranges",()=>{
   assert.ok(Math.abs(moonPhaseInfo(snap).k-expected)<1e-14);
   snap.bodies.forEach(b=>{b.ra_deg+=17;b.observer_range_km*=2;});
   assert.ok(Math.abs(moonPhaseInfo(snap).k-expected)<1e-14);
+});
+
+test("only a calculated peak within the Sky clock range can drive navigation", () => {
+  const event = {jd:2440587.5, altitude_deg:-1, calculation_status:"calculated", occurrence_status:"occurs"};
+  assert.equal(skyPeakUnix(event), 0, "a below-horizon peak at the Unix epoch is still an event");
+  for (const change of [{jd:null}, {altitude_deg:null}, {jd:Infinity}, {calculation_status:"failed"},
+    {occurrence_status:"none_in_window"}, {jd:1721425.4}, {jd:5373484.5}]) {
+    assert.equal(skyPeakUnix({...event, ...change}), null);
+  }
+  assert.match(formatSkyInstant(0, "utc"), /1970.*UTC/);
 });

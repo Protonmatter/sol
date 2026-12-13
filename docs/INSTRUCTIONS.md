@@ -85,8 +85,25 @@ node tools/sky_validation.mjs --web-root=build/site-review --out=coverage/sky-re
 
 The Sky harness uses local fixtures and blocks external destinations. It exercises real
 worker lifecycle, request/recipient boundaries, focus, invalid-state retention and narrow
-reflow. Such automation does not certify screen readers, contrast, physical touch devices,
+reflow. It also checks the Saturn peak jump, return to live time and location storage
+across reloads. Such automation does not certify screen readers, contrast, physical touch devices,
 clipboard permissions or all supported browser combinations.
+
+## Try My Sky
+
+1. Check the location above the map. **New York example** is a sample observer.
+   Select **Change location** for manual coordinates or a one-time device request.
+   Enter west longitudes as negative numbers and elevation in metres.
+2. Choose **Use once** to preserve any previous save, or **Save on this device**
+   to replace it. **Forget location** removes the save and resets the example.
+   Each change switches to local calculation and clears remote consent.
+3. Use **Date & time** for device civil time or UTC. The device clock can differ
+   from the observer's civil time. Enter Saturn in **Find an object** and press
+   Enter for a single match, or choose a matching button.
+4. **Jump to peak altitude** shows the calculated high point during the observer's
+   mean-solar day. The event can fall on a different calendar date in your time zone.
+   Read the altitude and compass direction above the map. **Now** resumes live time.
+   The jump is disabled during updates, at the peak and for unavailable or retained events.
 
 ## What to check manually
 

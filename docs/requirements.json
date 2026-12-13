@@ -1,7 +1,28 @@
 {
   "schema_version": "sol-requirements.v1",
-  "updated": "2026-11-06",
+  "updated": "2026-12-13",
   "requirements": [
+    {
+      "id": "SOL-UX-005",
+      "status": "implemented",
+      "statement": "My Sky MUST show the displayed observer and time zone above the map, support direct object search, validated peak-altitude navigation and return to live time, and require explicit location saving with a forget action.",
+      "source": "docs/rfcs/0012-my-sky-planning.md#requirements",
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/styles.css",
+        "apps/web/js/sky.js",
+        "apps/web/js/skyPresentation.js"
+      ],
+      "verification": [
+        "tests/web/sky_review_regressions.test.mjs",
+        "tests/web/skyEvents.test.mjs",
+        "tools/sky_validation.mjs"
+      ],
+      "ci_gates": [
+        "CI / Web, provider, and browser validation",
+        "Coverage / JavaScript coverage (Node + Chromium, >= 90%)"
+      ]
+    },
     {
       "id": "SOL-DATA-002",
       "status": "implemented",

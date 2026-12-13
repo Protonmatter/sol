@@ -9,7 +9,7 @@ import { fetchServerSky, BODY_INDEX, SERVER_BASE } from "./skyEngine.js";
 import { createSkyWorkerClient } from "./skyWorkerClient.js";
 import { validateSkyWork } from "./skyLimits.js";
 import { SkyConsent, makeSkyPreview, parseSkyLink } from "./skyPrivacy.js";
-import { skyRows, parseSkyTime, formatSkyTimeInput } from "./skyPresentation.js";
+import { skyRows, parseSkyTime, formatSkyTimeInput, skyPeakUnix, formatSkyInstant } from "./skyPresentation.js";
 import { syncObjectRows } from "./objectBrowser.js";
 import { CONSTELLATIONS } from "./celestial.js";
 import { epochAccuracyAtUnix, renderedEpochLabel } from "./accuracy.js";
@@ -52,13 +52,16 @@ let pinned = false;
 let showConstellations = false;
 let showTrajectory = true;
 
+const EXAMPLE = { lat: 40.71, lon: -74.01, elev: 0, label: "New York example location" };
+const OBSERVER_KEY = "sol-sky-observer";
+
 // The surface's user-facing state, registered on the shared store (store.sky) so it is
 // inspectable from one place like the rest of the app — the same object, no copies.
 // Rendering internals (plotted/domeGeom/hover state above) stay module-local.
 const skyState = (store.sky = {
   presentation: /** @type {any} */ (null),
   overview: /** @type {any} */ (null),
-  observer: { lat: 40.71, lon: -74.01, elev: 0, label: "New York example location" },
+  observer: { ...EXAMPLE },
   provider: "local", // "local" = on-device WASM (default), "server" = DE441 high-precision tier
   displayMode: "device",
   chosenUnix: null,  // null = live "now"; otherwise a frozen instant (seconds)
@@ -78,7 +81,7 @@ let pendingPreview = null;
 let consentPanelRecipient = "";
 let displayedObserverLabel = observer.label;
 const skyInput = id => /** @type {HTMLInputElement|null} */ (document.getElementById(id));
-function inputError(message) { const node=document.getElementById("skyInputError");if(node)node.textContent=message; }
+function inputError(message) { setSkyText("skyInputError", message); }
 function getWorker() { return workerClient||(workerClient=createSkyWorkerClient()); }
 function recipient() {
   const configured=typeof window==="undefined"?SERVER_BASE:/** @type {any} */(window).SOL_EPHEMERIS_SERVER;
@@ -87,16 +90,10 @@ function recipient() {
 let renderGen = 0;      // stale-response guard for the async server tier
 let geolocationGen = 0; // observer intent survives unrelated snapshot/time refreshes
 
-// --- Persistence: My Sky is a repeat-use surface; losing the observer/provider on every
-// reload (and re-prompting for geolocation) was real friction. localStorage can throw in
-// private-mode/blocked-storage browsers, so every access is guarded.
-function saveSkyPrefs() {
-  try {
-    localStorage.setItem("sol-sky-observer", JSON.stringify({
-      lat: observer.lat, lon: observer.lon, elev: observer.elev, label: observer.label,
-    }));
-    localStorage.setItem("sol-sky-provider", skyState.provider);
-  } catch (_) { /* storage unavailable — session-only prefs */ }
+// A provider preference is independent of the explicit choice to save coordinates.
+function saveProvider() {
+  try { localStorage.setItem("sol-sky-provider", skyState.provider); }
+  catch (_) { /* storage unavailable — session-only preference */ }
 }
 
 function restoreSkyPrefs() {
@@ -106,11 +103,13 @@ function restoreSkyPrefs() {
     if (provider === "local" || provider === "server") skyState.provider = provider;
   } catch (_) { /* storage unavailable */ }
   try {
-    const raw = localStorage.getItem("sol-sky-observer");
+    const raw = localStorage.getItem(OBSERVER_KEY);
     if (raw) {
       const saved = JSON.parse(raw);
       validateSkyWork({operation:"snapshot",lat:saved.lat,lon:saved.lon,elev:saved.elev,unix:0});
-      Object.assign(observer,{lat:saved.lat,lon:saved.lon,elev:saved.elev,label:"Saved location (on this device)"});
+      // Older provider changes could persist the untouched example as a preference.
+      if (saved.label === EXAMPLE.label && saved.lat === EXAMPLE.lat && saved.lon === EXAMPLE.lon && saved.elev === EXAMPLE.elev) return;
+      Object.assign(observer,{lat:saved.lat,lon:saved.lon,elev:saved.elev,label:"Saved location"});
     }
   } catch (_) { /* storage unavailable */ }
 }
@@ -119,13 +118,11 @@ restoreSkyPrefs();
 const currentUnix = () => (skyState.chosenUnix != null ? skyState.chosenUnix : Date.now() / 1000);
 
 function setProvenance(text) {
-  const node = document.getElementById("skyProvenance");
-  if (node) node.textContent = text;
+  setSkyText("skyProvenance", text);
 }
 
 function setLocLabel() {
-  const node = document.getElementById("skyLocLabel");
-  if (node) node.textContent = `${observer.label}: ${observer.lat.toFixed(2)}°, ${observer.lon.toFixed(2)}° E.`;
+  setSkyText("skyLocLabel", `${observer.label} · ${observer.lat.toFixed(2)}°, ${observer.lon.toFixed(2)}° E · ${observer.elev} m`);
 }
 
 function browserTimeZoneLabel() {
@@ -153,7 +150,6 @@ function syncTimeInput() {
 // load. Re-applying on every enterSky() re-froze the sky at the share instant after every
 // surface switch (the trap re-armed each time the user pressed Now and navigated away).
 function applyDeepLink() {
-  if (deepLinkApplied) return;
   deepLinkApplied = true; // latch on the first check — a hash written later by "share" must never re-apply
   try {
     const request=parseSkyLink(location.hash,currentUnix());
@@ -174,7 +170,10 @@ function clearDeepLinkHash() {
 
 export function enterSky() {
   active = true;
-  applyDeepLink();
+  if (!deepLinkApplied) {
+    applyDeepLink();
+    if (observer.label !== EXAMPLE.label) fillCoordinates(observer.lat, observer.lon, observer.elev);
+  }
   setLocLabel();
   setTimeLabel();
   syncTimeInput();
@@ -207,6 +206,7 @@ export async function renderSky() {
   const request={operation:"snapshot",unix:currentUnix(),lat:observer.lat,lon:observer.lon,elev:observer.elev};
   remoteController?.abort();getWorker().cancel();
   computingSnapshot=true;trajCache={key:null,pts:null};
+  updatePlanner();
   try {
     validateSkyWork(request);
     let snap;
@@ -232,10 +232,11 @@ export async function renderSky() {
     }
     if (!active||gen!==renderGen||requestedProvider!==skyState.provider)return;
     lastSnap=assertEphemerisSnapshotV3(snap);
+    hideTooltip();
     displayedObserverLabel=requestedObserverLabel;
     computingSnapshot=false;
     publishSkyPresentation(lastSnap,requestedProvider);
-    drawDome(lastSnap);updateList(lastSnap);updateSkyAccuracy();
+    drawDome(lastSnap);updateList(lastSnap);updateSkyAccuracy();updateMatches();
     inputError("");
     setProvenance(requestedProvider==="server"?"Source: configured Sol server / JPL Horizons; any on-device event/star augmentation retains separate source metadata.":"Source: computed on device, VSOP2013 + ELP-MPP02; source parity is not independent accuracy qualification.");
   } catch(error) {
@@ -243,7 +244,9 @@ export async function renderSky() {
     publishSkyPresentation(lastSnap,skyState.presentation?.actualProvider||"local",error.message);
     inputError(error.message);
     setProvenance("Requested Sky unavailable. Retaining only the last validated snapshot; its displayed time and observer remain authoritative. Choose On your device to recover locally.");
-  } finally { if(gen===renderGen)computingSnapshot=false; }
+  } finally {
+    if (gen === renderGen) { computingSnapshot = false; updatePlanner(); }
+  }
 }
 
 function publishSkyPresentation(snapshot, actualProvider, error = null) {
@@ -556,6 +559,83 @@ function jdToLocal(jd) {
   });
 }
 
+function selectedBody() {
+  return lastSnap?.bodies.find(body => body.name === selectedName);
+}
+
+function canJump() {
+  return active && !computingSnapshot && skyState.presentation?.availability === "ready";
+}
+
+function updatePlanner() {
+  const body = selectedBody();
+  const event = body?.events.transit;
+  const peak = skyPeakUnix(event);
+  const mode = skyState.displayMode;
+  const atPeak = peak !== null && skyState.chosenUnix === peak && canJump();
+  const zone = mode === "utc" ? "UTC" : "Device time · " + browserTimeZoneLabel();
+  const status = computingSnapshot ? "Updating" : !canJump() ? "Last valid"
+    : atPeak ? "At peak" : skyState.chosenUnix == null ? "Live" : "Frozen";
+  const o = lastSnap?.observer;
+  const label = o ? displayedObserverLabel : computingSnapshot ? "Calculating sky…" : "Sky unavailable";
+  const lat = o?.terrestrial_lat_deg, lon = o?.terrestrial_lon_deg_east;
+  setSkyText("skyObserver", !o ? label : label === EXAMPLE.label ? "New York example"
+    : `${label} · ${Math.abs(lat).toFixed(2)}° ${lat < 0 ? "S" : "N"}, ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? "W" : "E"}`);
+  setSkyText("skyClock", lastSnap
+    ? `${status} · ${formatSkyInstant((lastSnap.time.jd_utc - 2440587.5) * 86400, mode)}${mode === "device" ? " (device)" : ""}` : zone);
+  setSkyText("skyPosition", body
+    ? `${body.name} · Alt ${body.alt_deg.toFixed(1)}° · ${body.compass}` : `${selectedName} · Position unavailable`);
+  setSkyText("skyPeakInfo", peak !== null
+    ? `Peak ${event.altitude_deg.toFixed(1)}° · ${formatSkyInstant(peak, mode)}`
+    : event ? `Peak altitude · ${eventLabel(event)}` : "Peak altitude unavailable");
+  const jump = skyInput("skyPeak");
+  if (jump) {
+    const unavailable = !canJump() || peak === null || atPeak;
+    // Native disabled drops keyboard focus. Keep the focused control in place
+    // during a refresh. The click handler also checks the current snapshot.
+    jump.disabled = unavailable && !(computingSnapshot && document.activeElement === jump);
+    jump.setAttribute("aria-disabled", String(unavailable));
+    setSkyText("skyPeak", atPeak ? "At peak altitude" : "Jump to peak altitude");
+  }
+}
+
+function setSkyText(id, text) {
+  const node = document.getElementById(id);
+  if (node && node.textContent !== text) node.textContent = text;
+}
+
+// Keep the full catalogue and its filters intact during a quick lookup.
+const find = skyInput("skyFind");
+const matches = document.getElementById("skyMatches");
+function updateMatches() {
+  if (!find || !matches) return;
+  const term = find.value.trim().toLowerCase();
+  const results = term && lastSnap ? lastSnap.bodies.filter(b => b.name.toLowerCase().includes(term)) : [];
+  const rows = results.slice(0, 5).map(b => ({id:b.name, label:b.name, className:"sky-match", selected:b.name === selectedName}));
+  syncObjectRows(matches, rows, chooseMatch);
+  const count = results.length;
+  setSkyText("skyMatchCount", !term ? "" : !count ? "No matches" : count === 1
+    ? "1 match · Press Enter to select" : count > rows.length
+    ? `First 5 of ${count} matches. Keep typing to narrow.` : `${count} matches`);
+}
+function chooseMatch(name) {
+  if (name) selectObject(name);
+  find.value = "";
+  updateMatches();
+  find.focus();
+}
+find?.addEventListener("input", updateMatches);
+find?.addEventListener("keydown", event => {
+  if (event.isComposing) return;
+  if (event.key === "Escape" && find.value) {
+    event.stopPropagation();
+    chooseMatch(null);
+  } else if (event.key === "Enter" && matches?.children.length === 1) {
+    event.preventDefault();
+    /** @type {HTMLElement} */ (matches.children[0]).click();
+  }
+});
+
 function updateSelectedFacts(snap) {
   const node=document.getElementById("skySelectedFacts");if(!node)return;
   const body=snap.bodies.find(b=>b.name===selectedName);
@@ -566,9 +646,10 @@ function updateSelectedFacts(snap) {
   node.appendChild(details);
 }
 function selectObject(name) {
+  hideTooltip();
   selectedName=name;activeName=name;pinned=true;
   skyState.overview = { snapshot: lastSnap, selectedName };
-  if(lastSnap){updateList(lastSnap);redraw();}
+  if(lastSnap){updateList(lastSnap);updatePlanner();redraw();}
   if (typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("sol:object-selected", {detail:{surface:"sky",objectId:name}}));
 }
 function updateList(snap) {
@@ -590,47 +671,107 @@ for(const id of ["skySearch","skyFilter"])document.getElementById(id)?.addEventL
 function redraw() { if (lastSnap) drawDome(lastSnap); }
 
 // --- Observer controls ---
+function fillCoordinates(lat, lon, elev) {
+  for (const [id, value] of [["skyLat", lat], ["skyLon", lon], ["skyElev", elev]]) {
+    const field = skyInput(id);
+    if (field) field.value = String(value);
+  }
+}
+
+function applyObserver(next, message) {
+  ++geolocationGen;
+  Object.assign(observer, next);
+  clearDeepLinkHash();
+  inputError("");
+  setSkyText("skyStorageStatus", message);
+  setLocLabel();
+  // A newly entered or detected location must never ride an earlier grant.
+  consent.revoke();
+  const panel = document.getElementById("skyConsent");
+  if (panel) panel.hidden = true;
+  if (skyState.provider === "server") setProvider("local");
+  else renderSky();
+}
+
 document.getElementById("skyGeo")?.addEventListener("click", () => {
-  const generation=++geolocationGen;
-  const label = document.getElementById("skyLocLabel");
+  const generation = ++geolocationGen;
+  setSkyText("skyStorageStatus", "");
   if (!navigator.geolocation) {
-    if (label) label.textContent = "This browser has no geolocation — enter coordinates manually.";
+    setSkyText("skyLocLabel", "This browser has no geolocation. Enter coordinates manually.");
     return;
   }
-  if (label) label.textContent = "Locating…"; // pending feedback while the permission prompt is open
+  setSkyText("skyLocLabel", "Locating…");
   navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      if (!active || generation!==geolocationGen) return;
-      try { validateSkyWork({operation:"snapshot",lat:pos.coords.latitude,lon:pos.coords.longitude,elev:pos.coords.altitude||0,unix:currentUnix()}); }
-      catch(error){inputError(error.message);return;}
-      Object.assign(observer,{lat:pos.coords.latitude,lon:pos.coords.longitude,elev:pos.coords.altitude||0,label:"Your device location"});
-      clearDeepLinkHash();
-      saveSkyPrefs();
-      setLocLabel();
-      renderSky();
+    ({coords}) => {
+      if (!active || generation !== geolocationGen) return;
+      const position = {lat:coords.latitude, lon:coords.longitude, elev:coords.altitude ?? 0};
+      try { validateSkyWork({operation:"snapshot", ...position, unix:currentUnix()}); }
+      catch (error) { setLocLabel(); setSkyText("skyStorageStatus", error.message); return; }
+      fillCoordinates(position.lat, position.lon, position.elev);
+      applyObserver({...position, label:"Your device location"}, "Used once. Save on this device to keep these coordinates.");
     },
     () => {
-      if (!active || generation!==geolocationGen) return;
-      if (label) label.textContent = "Location permission denied - enter coordinates manually.";
+      if (!active || generation !== geolocationGen) return;
+      setSkyText("skyLocLabel", "Location unavailable. Enter coordinates manually.");
     }
   );
 });
 
-document.getElementById("skySet")?.addEventListener("click", () => {
+function useCoordinates(save) {
+  const values = ["skyLat", "skyLon", "skyElev"].map(id => skyInput(id)?.value.trim());
+  const [lat, lon, elev] = values.map(Number);
   try {
-    const values=["skyLat","skyLon","skyElev"].map(id=>skyInput(id)?.value.trim());
-    if(values.some(v=>!v))throw new Error("Enter latitude, longitude and elevation; empty values are not zero.");
-    const [lat,lon,elev]=values.map(Number);
-    validateSkyWork({operation:"snapshot",lat,lon,elev,unix:currentUnix()});
-    ++geolocationGen;
-    Object.assign(observer,{lat,lon,elev,label:"Set location"});
-    inputError("");clearDeepLinkHash();saveSkyPrefs();setLocLabel();renderSky();
-  } catch(error) {inputError(error.message);}
+    if (values.some(v => !v)) throw new Error("Enter latitude, longitude and elevation. Empty values are not zero.");
+    validateSkyWork({operation:"snapshot", lat, lon, elev, unix:currentUnix()});
+  } catch (error) {
+    // The form owns this feedback. Completing a snapshot must not erase it.
+    setSkyText("skyStorageStatus", error.message);
+    return;
+  }
+  let label = "Temporary location", message = "Using these coordinates for this visit.";
+  if (save) {
+    try {
+      localStorage.setItem(OBSERVER_KEY, JSON.stringify({lat, lon, elev}));
+      label = "Saved location";
+      message = "Saved on this device.";
+    } catch (_) { message = "Could not save on this device. Using these coordinates once."; }
+  }
+  applyObserver({lat, lon, elev, label}, message);
+}
+document.getElementById("skySet")?.addEventListener("click", () => useCoordinates(false));
+document.getElementById("skySave")?.addEventListener("click", () => useCoordinates(true));
+
+// Never keep a forgotten location in the retained-snapshot fallback or export.
+document.getElementById("skyForget")?.addEventListener("click", () => {
+  let message = "Location forgotten. Using the New York example.";
+  try { localStorage.removeItem(OBSERVER_KEY); }
+  catch (_) { message = "Could not remove saved data. Check your browser’s site storage settings."; }
+  fillCoordinates("", "", 0);
+  cancelPreview();
+  lastSnap = null;
+  plotted = [];
+  hideTooltip();
+  const canvas = /** @type {HTMLCanvasElement|null} */ (document.getElementById("skyCanvas"));
+  canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+  document.getElementById("skyList")?.replaceChildren();
+  setSkyText("skySelectedFacts", "Waiting for a new sky.");
+  setSkyText("skyResultCount", "");
+  updateSkyAccuracy();
+  updateMatches();
+  publishSkyPresentation(null, "local");
+  applyObserver(EXAMPLE, message);
 });
 
-// Enter in either coordinate field commits it — same as pressing Set.
+// Enter always uses the coordinates once, without saving.
 for (const id of ["skyLat", "skyLon", "skyElev"]) {
-  document.getElementById(id)?.addEventListener("keydown", (event) => {
+  const field = skyInput(id);
+  field?.addEventListener("input", () => {
+    // Invalidate both callbacks as soon as editing starts, before Save or Use once.
+    ++geolocationGen;
+    setLocLabel();
+    setSkyText("skyStorageStatus", "");
+  });
+  field?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
       document.getElementById("skySet")?.click();
@@ -648,7 +789,7 @@ function setProvider(p) {
   // Class-only state was invisible to assistive tech.
   localBtn?.setAttribute("aria-pressed", String(p === "local"));
   serverBtn?.setAttribute("aria-pressed", String(p === "server"));
-  saveSkyPrefs();
+  saveProvider();
   if (active) renderSky();
 }
 document.getElementById("skyProviderLocal")?.addEventListener("click", () => setProvider("local"));
@@ -673,25 +814,34 @@ document.getElementById("skyProviderServer")?.setAttribute("aria-pressed", Strin
 // --- Time controls (plan for any date/time, not just "now") ---
 document.getElementById("skyTimeMode")?.addEventListener("change",()=>{
   skyState.displayMode=skyInput("skyTimeMode")?.value==="utc"?"utc":"device";
-  syncTimeInput();setTimeLabel();if(lastSnap)updateList(lastSnap);
+  syncTimeInput();setTimeLabel();updatePlanner();if(lastSnap)updateList(lastSnap);
 });
-document.getElementById("skyTime")?.addEventListener("change", (event) => {
-  const v = /** @type {HTMLInputElement} */ (event.target).value;
-  try {skyState.chosenUnix=parseSkyTime(v,skyState.displayMode);inputError("");}
-  catch(error){inputError(error.message);return;}
-  clearDeepLinkHash();
-  setTimeLabel();
-  if (active) renderSky();
-});
-document.getElementById("skyNow")?.addEventListener("click", () => {
-  skyState.chosenUnix = null;
-  // Going live supersedes a shared instant; leaving the #sky= hash in place used to
-  // re-freeze the view on the next surface switch.
+function chooseTime(unix) {
+  skyState.chosenUnix = unix;
   clearDeepLinkHash();
   syncTimeInput();
   setTimeLabel();
-  if (active) renderSky();
+  renderSky();
+}
+document.getElementById("skyTime")?.addEventListener("change", (event) => {
+  const value = /** @type {HTMLInputElement} */ (event.target).value;
+  try { chooseTime(parseSkyTime(value, skyState.displayMode)); }
+  catch (error) { inputError(error.message); }
 });
+document.getElementById("skyPeak")?.addEventListener("click", () => {
+  if (!canJump()) return;
+  const unix = skyPeakUnix(selectedBody()?.events.transit);
+  if (unix === null || unix === skyState.chosenUnix) return;
+  document.getElementById("skyResume")?.focus();
+  chooseTime(unix);
+  // Keep the controls and dome together after a jump on a stacked screen.
+  if (window.matchMedia?.("(max-width: 1099px)").matches) {
+    document.getElementById("skyPlanner")?.scrollIntoView({block:"start", behavior:"instant"});
+  }
+});
+for (const id of ["skyNow", "skyResume"]) {
+  document.getElementById(id)?.addEventListener("click", () => chooseTime(null));
+}
 
 // --- Share link + export (deep-link the location/time; download the snapshot) ---
 function previewSky(kind) {
@@ -719,7 +869,14 @@ function offerManualShareCopy(url) {
 }
 document.getElementById("skyShare")?.addEventListener("click",()=>previewSky("share"));
 document.getElementById("skyExport")?.addEventListener("click",()=>previewSky("export"));
-document.getElementById("skyShareCancel")?.addEventListener("click",()=>{pendingPreview=null;document.getElementById("skyShareManualCopy")?.remove();const p=document.getElementById("skySharePreview");if(p)p.hidden=true;});
+function cancelPreview() {
+  pendingPreview = null;
+  document.getElementById("skyShareManualCopy")?.remove();
+  const panel = document.getElementById("skySharePreview");
+  if (panel) panel.hidden = true;
+  setSkyText("skySharePreviewText", "");
+}
+document.getElementById("skyShareCancel")?.addEventListener("click", cancelPreview);
 document.getElementById("skyShareConfirm")?.addEventListener("click",async()=>{
   const preview=pendingPreview;if(!preview)return;
   try{
@@ -732,7 +889,8 @@ document.getElementById("skyShareConfirm")?.addEventListener("click",async()=>{
       const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="sky-snapshot-v3.json";a.click();URL.revokeObjectURL(url);
     }
     if(pendingPreview!==preview)return;
-    pendingPreview=null;document.getElementById("skyShareManualCopy")?.remove();const p=document.getElementById("skySharePreview");if(p)p.hidden=true;inputError(preview.kind==="share"?"Share link copied.":"Snapshot downloaded.");
+    cancelPreview();
+    inputError(preview.kind==="share"?"Share link copied.":"Snapshot downloaded.");
   }catch(error){
     if(pendingPreview!==preview)return;
     if(preview.kind==="share")offerManualShareCopy(preview.url);else inputError("Sharing failed: "+error.message);

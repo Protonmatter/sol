@@ -85,6 +85,30 @@
           <button id="panelToggle" class="panel-toggle research-control" type="button" aria-label="Open inspector" aria-controls="viewInspector" aria-expanded="false">Open inspector</button>
           <button id="focusToggle" class="time-btn ghost" type="button" aria-pressed="false">Focus view</button>
         </div>
+        <section id="skyPlanner" aria-label="Plan your sky">
+          <div class="sky-site">
+            <div>
+              <strong id="skyObserver">Calculating sky…</strong>
+              <span id="skyClock"></span>
+            </div>
+            <button id="destinationLocation" class="time-btn ghost" type="button" aria-controls="skyLocationControls">Change location</button>
+          </div>
+          <div class="sky-find">
+            <input id="skyFind" type="search" autocomplete="off" placeholder="Find an object" aria-label="Find an object in My Sky" aria-controls="skyMatches">
+            <span id="skyMatchCount" role="status"></span>
+            <div id="skyMatches"></div>
+          </div>
+          <div class="sky-event">
+            <div role="status">
+              <strong id="skyPosition"></strong>
+              <span id="skyPeakInfo"></span>
+            </div>
+            <div class="sky-event-actions">
+              <button id="skyPeak" class="time-btn" type="button" aria-describedby="skyPeakInfo" disabled>Jump to peak altitude</button>
+              <button id="skyResume" class="time-btn ghost" type="button">Now</button>
+            </div>
+          </div>
+        </section>
         <p id="snapshotStatus" class="snapshot-status" role="status" hidden></p>
         <button id="retrySnapshot" class="time-btn" type="button" hidden>Retry model-data update</button>
         <div id="viewCodePanel" class="view-code-panel" hidden>
@@ -238,7 +262,6 @@
           <button id="destinationSearch" class="overview-cta" type="button">Find an object <span aria-hidden="true">→</span></button>
           <div class="destination-actions">
             <button id="destinationDetails" type="button">Object details</button>
-            <button id="destinationLocation" type="button">Set location</button>
             <button id="destinationTime" type="button">Date &amp; time</button>
           </div>
         </aside>
@@ -260,21 +283,28 @@
           <section class="sky-panel" aria-label="My Sky">
             <header class="sky-header">
               <p class="eyebrow">My Sky</p>
-              <h1>Where to look right now</h1>
-              <p id="skyInsight" class="insight">Computed positions for an example or chosen observer. Geometric above-horizon does not guarantee visibility: daylight, weather, terrain, extinction and glare are not modelled.</p>
+              <h1>Where to look</h1>
+              <p id="skyInsight" class="insight">Daylight, terrain, weather, extinction and glare can hide an object even at peak altitude. The map models positions only.</p>
             </header>
             <details id="skyLocationControls" class="destination-control-group sky-observer">
               <summary>Location</summary>
-              <div class="sky-loc-row">
-                <button id="skyGeo" class="time-btn" type="button">Use my location</button>
-                <input id="skyLat" class="sky-input" type="number" step="0.01" min="-90" max="90" placeholder="lat °" aria-label="latitude degrees">
-                <input id="skyLon" class="sky-input" type="number" step="any" min="-360" max="360" placeholder="lon ° (E+)" aria-label="longitude degrees east">
-                <input id="skyElev" class="sky-input" type="number" step="any" min="-12000" max="100000" value="0" aria-label="elevation metres">
-                <button id="skySet" class="time-btn ghost" type="button">Set</button>
+              <p class="time-frame-label">Changing location switches to on-device calculation. Use once keeps any previous save for your next visit.</p>
+              <button id="skyGeo" class="time-btn" type="button">Use device location once</button>
+              <div class="sky-coordinates">
+                <label>Latitude (°)<input id="skyLat" class="sky-input" type="number" step="any" min="-90" max="90" placeholder="−90 to 90" autocomplete="off"></label>
+                <label>Longitude (° east)<input id="skyLon" class="sky-input" type="number" step="any" min="-360" max="360" placeholder="West is negative" autocomplete="off"></label>
+                <label>Elevation (m)<input id="skyElev" class="sky-input" type="number" step="any" min="-12000" max="100000" value="0" autocomplete="off"></label>
               </div>
-              <p id="skyLocLabel" class="time-frame-label" aria-live="polite">New York example location — this is not your detected location.</p>
-              <p id="skyInputError" class="time-frame-label" role="status" aria-live="polite"></p>
+              <div class="sky-loc-row">
+                <button id="skySet" class="time-btn" type="button">Use once</button>
+                <button id="skySave" class="time-btn ghost" type="button">Save on this device</button>
+              </div>
+              <p id="skyLocLabel" class="time-frame-label" aria-live="polite"></p>
+              <p id="skyStorageStatus" class="time-frame-label" role="status"></p>
+              <button id="skyForget" class="time-btn ghost" type="button" aria-describedby="skyForgetHelp">Forget location</button>
+              <p id="skyForgetHelp" class="time-frame-label">Removes the saved location and returns to the New York example.</p>
             </details>
+            <p id="skyInputError" class="time-frame-label" role="status" aria-live="polite"></p>
             <details id="skyTimeControls" class="destination-control-group sky-time">
               <summary>Date &amp; time</summary>
               <div class="sky-loc-row">

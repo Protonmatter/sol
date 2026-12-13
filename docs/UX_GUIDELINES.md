@@ -24,6 +24,11 @@ disclosures before moving focus. A selection made within an open object list pre
 list's focus and disclosure intent. System camera shortcuts explicitly exit free flight
 before anchoring; navigation and selection do not modify scientific positions.
 
+My Sky keeps the displayed observer, clock with time zone, object lookup and peak
+action above the dome. A jump moves focus to Now. A missing event, failed request
+or pending update leaves the jump disabled. Location changes require a separate
+choice to save coordinates in browser storage.
+
 Constellation scaffolding starts off in My Sky. Compass and text insets may declutter the
 projection but MUST NOT change altitude/azimuth values. Display-scale, moon availability,
 under-sampling and rotation-limit notices stay visible with tools closed and in focus mode.

@@ -6,6 +6,12 @@ Updated: 2026-09-11
 This plan describes delivery work, while `STATUS.md` describes implemented product behavior
 and `ROADMAP.md` records longer-horizon product direction.
 
+## My Sky planning
+
+Deliver [RFC 0012](rfcs/0012-my-sky-planning.md) as one web change covering observer
+storage, quick search and peak altitude. Verify the keyboard and narrow-screen workflow
+against staged WASM and review the location boundaries before release.
+
 ## Active milestone: correctness, delivery integrity and experience
 
 The September 11 review is translated into a detailed, specification-driven

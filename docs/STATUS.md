@@ -1,5 +1,9 @@
 # Sol status
 
+The [My Sky planning candidate](rfcs/0012-my-sky-planning.md) adds an observer and
+clock above the map, opt-in location storage, quick search and a peak-altitude jump.
+It reuses validated event data. Physical-device and screen-reader review remain open.
+
 The [current local readiness checkpoint](CURRENT_READINESS_20261107.md) records
 the stage05 artifact and remaining release holds. The
 [observation-led startup work](STARTUP_DEMAND_20261107.md) now passes separate
