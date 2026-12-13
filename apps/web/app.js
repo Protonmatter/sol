@@ -215,11 +215,16 @@ document.getElementById("panelToggle")?.addEventListener("click", () => {
   workspace.focus = false;
   workspace.setInspector(store.activeMode, open);
   renderWorkspace(store.activeMode);
+  // In the stacked layout the inspector opens below the entire scene.
+  if (open && window.matchMedia?.("(max-width: 1099px)").matches) {
+    document.getElementById("viewInspector")?.scrollIntoView({ block: "start", behavior: "instant" });
+    document.getElementById("inspectorClose")?.focus({ preventScroll: true });
+  }
 });
 document.getElementById("inspectorClose")?.addEventListener("click", () => {
   workspace.setInspector(store.activeMode, false);
-  document.getElementById("panelToggle")?.focus();
   renderWorkspace(store.activeMode);
+  document.getElementById("panelToggle")?.focus();
 });
 document.getElementById("focusToggle")?.addEventListener("click", () => {
   workspace.focus = !workspace.focus;

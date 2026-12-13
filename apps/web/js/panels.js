@@ -225,7 +225,7 @@ function updateSelectionText() {
 }
 
 // Keyed native controls preserve actual focus identity during data refreshes.
-function updateRegionList() {
+export function updateRegionList() {
   const list = document.getElementById("regionList");
   if (!list) return;
   const regions = store.state.active_regions || [];

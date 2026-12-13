@@ -5,7 +5,7 @@ import {loadSourceModules} from './helpers/sourceModuleHarness.mjs';
 
 test('first Research entry selects model; destination reentry preserves the chosen channel',async()=>{
   const store={wavelength:'continuum'},calls=[];
-  const bindings={store,TOUR_STEPS:[],controls:{},clamp(){},renderAll:()=>calls.push('render'),updateModeButtons(){},
+  const bindings={store,updateRegionList(){},TOUR_STEPS:[],controls:{},clamp(){},renderAll:()=>calls.push('render'),updateModeButtons(){},
     loadState:()=>{calls.push('load');return Promise.resolve();},setWavelength:value=>{store.wavelength=value;calls.push(value);},
     setTimelineFrame(){},goLive(){},togglePlay(){},runLiveEngine(){},stopPlay(){},cancelLiveEngine(){},stepTimeline(){},
     startTour(){},endTour(){},showTourStep(){},buildWavelengthBar(){},buildSunCutaway(){},nearestSeriesFrame(){},openInspector(){}};

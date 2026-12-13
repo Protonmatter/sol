@@ -1,3 +1,5 @@
+import { writeText, writeAttribute, writeBoolean } from "./domWrites.js";
+
 // Keyed native controls: updating facts never replaces a focused object node.
 export function syncObjectRows(list, records, onSelect) {
   const ids = new Set();
@@ -14,10 +16,11 @@ export function syncObjectRows(list, records, onSelect) {
       row.type = "button";
       row.dataset.objectId = id;
     }
-    row.className = record.className || "sky-row";
-    row.textContent = record.label;
-    row.hidden = record.hidden === true;
-    row.setAttribute("aria-pressed", String(record.selected === true));
+    const className = record.className || "sky-row";
+    if (row.className !== className) row.className = className;
+    writeText(row, record.label);
+    writeBoolean(row, "hidden", record.hidden === true);
+    writeAttribute(row, "aria-pressed", String(record.selected === true));
     row.onclick = () => onSelect(record.id);
     if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
   }

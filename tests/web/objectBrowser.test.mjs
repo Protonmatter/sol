@@ -29,6 +29,26 @@ test("ten live refreshes preserve the actual node and click identity", () => {
   assert.equal(list.children.length, 0);
 });
 
+test("filtering only writes changed row state and uses the latest selection callback", () => {
+  const writes = [];
+  const row = new Proxy({
+    dataset: {objectId: "Moon"}, className: "sky-row", textContent: "Moon", childNodes: [{nodeType: 3}],
+    hidden: false, getAttribute: name => name === "aria-pressed" ? "false" : null,
+    setAttribute(name) { writes.push(name); },
+  }, {set(target,key,value) {
+    if (key !== "onclick") writes.push(key);
+    return Reflect.set(target,key,value);
+  }});
+  const list = {children: [row]};
+  const record = {id: "Moon", label: "Moon"};
+  syncObjectRows(list, [record], assert.fail);
+  let selected;
+  syncObjectRows(list, [{...record, hidden: true}], id => { selected = id; });
+  assert.deepEqual(writes, ["hidden"]);
+  row.onclick();
+  assert.equal(selected, "Moon");
+});
+
 test("displayed date follows rendered instant across New Year, not a slider offset", () => {
   assert.match(renderedEpochLabel(Date.parse("2026-12-31T23:59:59Z") / 1000), /2026-12-31 23:59:59/);
   assert.match(renderedEpochLabel(Date.parse("2027-01-01T00:00:01Z") / 1000), /2027-01-01 00:00:01/);

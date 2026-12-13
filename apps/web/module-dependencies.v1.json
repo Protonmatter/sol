@@ -149,7 +149,9 @@
     ],
     "js/moons.js": [],
     "js/moonshadows.js": [],
-    "js/objectBrowser.js": [],
+    "js/objectBrowser.js": [
+      "js/domWrites.js"
+    ],
     "js/observationBoot.js": [
       "js/observationMedia.js"
     ],
@@ -318,6 +320,7 @@
       "js/data.js",
       "js/dom.js",
       "js/format.js",
+      "js/panels.js",
       "js/researchView.js",
       "js/seriesModel.js",
       "js/store.js",

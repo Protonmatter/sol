@@ -549,9 +549,11 @@ test("Sky filters retain selected facts and verified worker trajectory paints bo
   await new Promise(setImmediate);
   assertFiniteDrawing(h.drawing);
   assert.ok(h.drawing.strokes.some(stroke => stroke.dash.length > 0 && stroke.path.length > 3));
+  const facts = h.nodes.get("skySelectedFacts").children.at(-1);
   h.nodes.get("skySearch").value = "Sirius";
   h.nodes.get("skySearch").listeners.get("input")();
   assert.equal(h.context.window.__skyDebug().selectedName, "Moon");
+  assert.equal(h.nodes.get("skySelectedFacts").children.at(-1), facts, "filtering leaves selected facts intact");
   assert.match(h.nodes.get("skyResultCount").textContent, /1 matching objects/);
   assert.equal(rows.find(row => row.dataset.objectId === "Moon").hidden, true);
   rows.find(row => row.dataset.objectId === "Sirius").click();

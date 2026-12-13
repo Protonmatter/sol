@@ -13,6 +13,8 @@ async function fixture(t){
   const store={state:snapshot,activeMode:'today',wavelength:'continuum',selectedRegionId:null,timelineIndex:-1,liveEngineRun:false};
   const input=()=>({checked:false,addEventListener(){}}),nodes={layerConfidence:input(),layerRegions:input()};
   for(const id of ['viewCodePanel','viewCodeStatus','viewCodeRetry','viewTitle'])nodes[id]={hidden:false,textContent:'',focus(){}};
+  let search,filters=0;
+  nodes.regionSearch={addEventListener(type,listener){if(type==='input')search=listener;}};
   const document={hidden:false,activeElement:null,body:{setAttribute(name,value){attrs.set(name,value);}},getElementById:id=>nodes[id]||null,
     querySelectorAll:()=>[],addEventListener(){}};
   const renderAll=()=>{
@@ -27,6 +29,7 @@ async function fixture(t){
     const name=url.pathname.split('/').at(-1);
     if(name==='store.js')return {store};
     if(name==='view.js')return {renderAll};
+    if(name==='panels.js')return {updateRegionList(){filters++;}};
     if(name==='config.js')return {TOUR_STEPS:[],WAVELENGTHS:[],BASE_IMAGES:{}};
     if(name==='data.js')return {loadState:()=>{loads++;return pending;},baseImageState:()=> 'pending',retryBaseImage:id=>retries.push(id)};
     if(name==='timeline.js')return Object.fromEntries(['setTimelineFrame','goLive','togglePlay','runLiveEngine','stopPlay','cancelLiveEngine','stepTimeline'].map(name=>[name,noop]));
@@ -44,9 +47,17 @@ async function fixture(t){
   assert.ok(begin>=0&&end>begin);
   vm.runInContext(app.slice(begin,end)+'\nglobalThis.__entryLoader=viewCode;',context);
   const loader=context.__entryLoader;t.after(()=>loader.activate('observe').catch(()=>null));
-  return {loader,research,attrs,renders,retries,store,snapshot,document,loads:()=>loads,
+  return {loader,research,attrs,renders,retries,store,snapshot,document,search,filters:()=>filters,loads:()=>loads,
     fail(value){failRender=value;},hide(value){hideOnRender=value;}};
 }
+
+test('typing and clearing a region filter only refreshes the list',async t=>{
+  const h=await fixture(t);await h.loader.activate('research');
+  const before=h.renders.length;
+  for(const value of ['A','AR',''])h.search({target:{value}});
+  assert.equal(h.renders.length,before);
+  assert.equal(h.filters(),3);
+});
 
 test('first app Research entry requests one complete render with current model controls before data publication',async t=>{
   const h=await fixture(t);await h.loader.activate('research');

@@ -190,6 +190,16 @@ try {
     }));
     assert.deepEqual(initialReflow, {overflow:false,clipped:[]}, `${width}: initial destination and disclosure controls reflow`);
     await page.screenshot({path:path.join(out,`workspace-initial-${width}.png`),fullPage:true});
+    if (width <= 1099) {
+      await page.click("#panelToggle");
+      const focusedAndVisible = id => page.$eval('#' + id, node => {
+        const r = node.getBoundingClientRect();
+        return document.activeElement === node && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+      });
+      assert.ok(await focusedAndVisible('inspectorClose'), `${width}: opened inspector is in view`);
+      await page.keyboard.press('Enter');
+      assert.ok(await focusedAndVisible('panelToggle'), `${width}: keyboard close returns to the trigger`);
+    }
   }
   await page.setViewport({width:1440,height:900});
   await page.click("#panelToggle");
