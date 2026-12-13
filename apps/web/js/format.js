@@ -72,10 +72,3 @@ export function stageFromActivity(activity) {
   if (activity >= 0.45) return "rising or declining phase";
   return "solar minimum";
 }
-
-export function complexityLabel(value) {
-  if (!Number.isFinite(value)) return "unknown";
-  if (value >= 0.8) return `high (${value.toFixed(2)})`;
-  if (value >= 0.55) return `moderate (${value.toFixed(2)})`;
-  return `low (${value.toFixed(2)})`;
-}

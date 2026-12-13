@@ -12,7 +12,7 @@ const tokenMatch = readFileSync(selectorsUrl, "utf8").match(/\.\/format\.js\?v=(
 const q = tokenMatch ? `?v=${tokenMatch[1]}` : "";
 const {
   clamp, hash01, number, numberOrNa, compactNumberOrNa, plural, countBy,
-  formatCounts, readableMode, humanizeId, formatUtc, stageFromActivity, complexityLabel,
+  formatCounts, readableMode, humanizeId, formatUtc, stageFromActivity,
 } = await import(`../../apps/web/js/format.js${q}`);
 
 test("clamp bounds both sides", () => {
@@ -72,11 +72,4 @@ test("stageFromActivity boundaries match the documented thresholds", () => {
   assert.equal(stageFromActivity(0.7499), "rising or declining phase");
   assert.equal(stageFromActivity(0.45), "rising or declining phase");
   assert.equal(stageFromActivity(0.4499), "solar minimum");
-});
-
-test("complexityLabel tiers", () => {
-  assert.equal(complexityLabel(0.9), "high (0.90)");
-  assert.equal(complexityLabel(0.6), "moderate (0.60)");
-  assert.equal(complexityLabel(0.1), "low (0.10)");
-  assert.equal(complexityLabel(NaN), "unknown");
 });

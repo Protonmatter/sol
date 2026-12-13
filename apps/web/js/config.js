@@ -135,12 +135,6 @@ export const GLOSSARY = {
 export const SIGNAL_TERMS = { "Kp": "kp", "F10.7": "f107", "GOES/X-ray": "goes-xray", "solar wind": "solar-wind" };
 export const LEGEND_TERMS = { continuum: "continuum", magnetogram: "magnetogram", continuum_proxy: "continuum", br_normalized: "magnetogram", confidence: "confidence", active_regions: "active-region" };
 
-export const STAGE_PLAIN = {
-  "solar minimum": "its quietest point in the 11-year sunspot cycle",
-  "rising or declining phase": "ramping between quiet and active years",
-  "solar maximum": "its 11-year peak, when sunspots are most common"
-};
-
 // The Sun is now a single surface; its depth lives in progressive-disclosure drawers (`.sun-section`)
 // shown on the Sun surface and hidden on My Sky / Solar System purely via CSS (body[data-surface]).
 

@@ -28,27 +28,25 @@ import { createHdrPresentation } from './hdrPresentation.js';
 import { srgbToLinear } from './surfaceMapping.js';
 import { appearanceReference, appearanceReferences, appearanceUniforms, appearanceFallbackColor, earthLayerDescription, earthCloudRole, surfaceReferenceShown } from "./planetAppearance.js";
 import {ILLUSTRATIVE_ASSETS,MAX_ILLUSTRATIVE_TEXTURES,illustrativeSelected,illustrativeReplacesSurface,venusAtmosphereOverlay,venusAtmosphereShellScale,planIllustrativeDemand,decodeIllustrativeMap,saturnLookLight} from './illustrativeAppearance.js';
-import {EARTH_LOOK_ASSET,EARTH_LOOK_EXPOSURE,earthLookSelected,earthLookDescription,advanceSolEarthCloudPhase,uploadEarthOceanMask} from './earthLook.js';
+import {EARTH_LOOK_ASSET,EARTH_LOOK_EXPOSURE,earthLookSelected,advanceSolEarthCloudPhase,uploadEarthOceanMask} from './earthLook.js';
 import {EARTH_LOOK_VS,EARTH_LOOK_FS} from './earthLookShaders.js';
 import { requestReferenceImage } from "./referenceImageLoader.js";
 import { planTextureDisplay, MAX_REFERENCE_GPU_BYTES, MAX_REFERENCE_PENDING_BYTES } from "./textureDisplayBudget.js";
 import { referencePixelDiameter, planReferenceDemand, MAX_REFERENCE_TEXTURES, MAX_REFERENCE_REQUESTS } from "./referenceDemand.js";
-import {terrainReference,terrainExtentKm,terrainSummary} from './terrainAssets.js';
+import {terrainReference,terrainExtentKm} from './terrainAssets.js';
 import {requestTerrainMesh} from './terrainWorkerClient.js';
 import {createTerrainPreparationQueue,terrainResourceEstimate,uploadTerrainMesh} from './terrainResources.js';
 import {physicalCameraPosition,terrainDetailLevel,advanceReferencePlayback,createDetailCache} from './physicalRendering.js';
 import {getAtmosphereProfile,ATMOSPHERE_UNIFORMS,setAtmosphereUniforms,serializeAtmosphereProfile} from './atmosphereOptics.js';
 import {setHazeUniforms} from './illustrativeHaze.js';
 import {INCIDENT_FIELD_UNIFORMS} from './atmosphereIncident.js';
-import {ATMOSPHERE_VS} from './atmosphereShaders.js';
 import {loadAtmosphereFields,loadAtmosphereOzoneColumns,packAtmosphereOpticalField} from './atmosphereColumnField.js';
 import {ATMOSPHERE_COLUMN_FIELDS} from './atmosphereColumnManifest.js';
-import {ATMOSPHERE_SCATTERING_FS as ATMOSPHERE_FS,SCATTERING_GENERATOR_VS,SCATTERING_GENERATOR_FS,
-  SCATTERING_UNIFORMS,planAtmosphereScattering,validScatteringPlanBudget} from './atmosphereScattering.js';
+import {SCATTERING_UNIFORMS,planAtmosphereScattering,validScatteringPlanBudget} from './atmosphereScattering.js';
 import {createScatteringTargets} from './scatteringTargets.js';
-import {SOLAR_APPEARANCE,SOLAR_SOURCE_UNIX,SOLAR_QUIET_BINS,SOLAR_EUV_DISPLAY_GAIN,solarReferenceRotation,solarRenderUniforms,solarPlayback,solarAtlasQuietProfiles,solarQuietBytes,solarPhotosphereSpots,solarActivityDays} from './solarAppearance.js';
+import {SOLAR_SOURCE_UNIX,SOLAR_QUIET_BINS,SOLAR_EUV_DISPLAY_GAIN,solarReferenceRotation,solarRenderUniforms,solarAtlasQuietProfiles,solarQuietBytes,solarPhotosphereSpots,solarActivityDays} from './solarAppearance.js';
 import {SOLAR_VS,SOLAR_FS} from './solarVolumeShaders.js';
-import {SUN_LOOK_EXTENT,sunLookResolution,sunLookDescription,sunLookRotation,planSunLook} from './sunLook.js';
+import {SUN_LOOK_EXTENT,sunLookResolution,sunLookRotation,planSunLook} from './sunLook.js';
 import {createSunLookRenderer} from './sunLookRenderer.js';
 import {loadSolarAtlas} from './solarAssetLoader.js';
 import {createPhysicalPresenter} from './physicalPresenter.js';
@@ -71,7 +69,6 @@ import {
   iauRotation, buildSphere, buildRing, ringOpacityProfile,
 } from "./orreryMath.js";
 import {
-  SCATTERING_SPHERE_VS as SPHERE_VS, SCATTERING_SPHERE_FS as SPHERE_FS,
   BASE_SPHERE_VS, BASE_SPHERE_FS, LINE_VS, LINE_FS, RING_VS, RING_FS, PT_VS, PT_FS, GLOW_VS, GLOW_FS,
 } from "./orreryShaders.js";
 import {
@@ -241,7 +238,7 @@ let sceneFramebuffer=null;
 /** @type {[number,number,number,number]} */
 let sceneViewport=[0,0,1,1];
 const PHYSICAL_PROGRAMS=PHYSICAL_PROGRAM_ROLES;
-let bodyBuf, ringBufs = {}, sceneLineBuf, sceneRanges = [], dropLineBuf, dropRanges = [];
+let ringBufs = {}, sceneLineBuf, sceneRanges = [], dropLineBuf, dropRanges = [];
 let orbitLineBuf,orbitLineCount=0,orbitLineKey='',orbitLineRevision=0,orbitDefinitions=[];
 const LINE_IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 // uniformMatrix copies immediately. Reuse only the GPU upload staging array;
@@ -1196,7 +1193,6 @@ function finishGL(){
   sceneLineBuf = gl.createBuffer();
   orbitLineBuf = gl.createBuffer();orbitLineKey='';orbitLineCount=0;
   dropLineBuf = gl.createBuffer();
-  bodyBuf = gl.createBuffer();
   for (const name of ["bg", "mw", "bright", "marker", "wind", "galaxy", "galGuide", "galTrail", "beltA", "beltK", "smallMark", "galObj", "catStars", "nbhd", "nbhdGuide"]) celBufs[name] = gl.createBuffer();
 
   // 1×1 white fallback so the sphere/ring sampler always has a valid texture bound.
