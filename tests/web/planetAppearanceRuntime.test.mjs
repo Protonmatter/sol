@@ -70,6 +70,37 @@ function assertFlags(draw, enabled) {
   for (const layer of layers) assert.equal(draw.uniforms[layer.flag], Number(enabled.includes(layer.role)), layer.role);
 }
 
+test("a qualified legacy moon map yields to a registered source and follows the texture toggle", async t => {
+  // Only this fixture admits the legacy image. The real Io mosaic remains on hold.
+  const referenceInventory = structuredClone(visualAssetManifest);
+  Object.assign(referenceInventory.assets.find(asset => asset.body === "Io"), {
+    source_identity: {status: "verified"}, allowed_usages: ["global-sphere"], mapping_status: "qualified",
+    projection: "equirectangular", coverage: {status: "verified", latitude_deg: [-90, 90], longitude_deg: [0, 360]},
+  });
+  const h = await start(t, {catalogues: "ready", referenceInventory});
+  h.input("orreryAnchor", "Io", "change");
+  await h.settleCatalogues();
+  const image = h.images.find(candidate => candidate.src === "textures/io.jpg");
+  assert.ok(image);
+  image.width = 512; image.height = 256;
+  image.onload();
+  const legacy = h.textureRecords.find(record => record.pixels === image).texture;
+  const io = paint(h).find(draw => draw.textures.get(0) === legacy);
+  assert.equal(io.uniforms.u_texMode, 2);
+  assert.equal(io.uniforms.u_useTex, 1);
+  const drawIo = () => paint(h).find(draw =>
+    JSON.stringify(draw.uniforms.u_model) === JSON.stringify(io.uniforms.u_model));
+  h.check("orreryTextures", false);
+  const disabled = drawIo();
+  assert.equal(disabled.uniforms.u_texMode, 0);
+  assert.equal(disabled.uniforms.u_useTex, 0);
+  h.check("orreryTextures", true);
+  const registered = complete(h, "Io");
+  const loaded = drawIo();
+  assert.equal(loaded.textures.get(0), registered.texture);
+  assert.equal(loaded.uniforms.u_texMode, 5);
+});
+
 test("qualified catalogue moon maps share readiness, registration, albedo and eclipse boundaries", async t => {
   const h = await start(t, { catalogues: "ready" });
   await h.settleCatalogues();

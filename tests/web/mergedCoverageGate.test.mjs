@@ -6,7 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import coverageModule from 'istanbul-lib-coverage';
-import {absoluteRuntimeModules, addUnexecutedCoverage, WEB} from '../../tools/js_coverage_scope.mjs';
+import {absoluteRuntimeModules, addUnexecutedCoverage, assertCoverageCounts, WEB} from '../../tools/js_coverage_scope.mjs';
 
 const tool=fileURLToPath(new URL('../../tools/merge_web_coverage.mjs',import.meta.url));
 const files=absoluteRuntimeModules();
@@ -93,32 +93,41 @@ test('generated catalogues and unrelated files cannot enter the runtime percenta
   }
 });
 
-test('malformed hit counts cannot be hidden by otherwise passing coverage',t=>{
-  const root=fixture(t);
-  for(const kind of ['s','f','b'])for(const invalid of [-1,.5,'1',null]){
-    const data=cover(report());
-    const [entry,key]=counter(data,kind);
-    if(kind==='b')entry.b[key][0]=invalid;else entry[kind][key]=invalid;
-    const result=run(root,data);
-    assert.notEqual(result.status,0,`${kind} must reject ${JSON.stringify(invalid)}`);
-    assert.match(result.diagnostic,/invalid.*coverage.*count|coverage.*count.*invalid/i);
+function sampleEntry() {
+  const loc = {start: {line: 1, column: 0}, end: {line: 1, column: 1}};
+  return {
+    path: files[0],
+    statementMap: {0: loc}, s: {0: 1},
+    fnMap: {0: {name: 'fixture', decl: loc, loc, line: 1}}, f: {0: 1},
+    branchMap: {0: {type: 'if', loc, line: 1, locations: [loc, loc]}}, b: {0: [1, 1]},
+  };
+}
+
+test('malformed hit counts cannot be hidden by otherwise passing coverage', () => {
+  const valid = sampleEntry();
+  assertCoverageCounts(valid.path, valid);
+  for (const kind of ['s', 'f', 'b']) for (const invalid of [-1, .5, '1', null]) {
+    const entry = sampleEntry();
+    if (kind === 'b') entry.b[0][0] = invalid;
+    else entry[kind][0] = invalid;
+    assert.throws(() => assertCoverageCounts(entry.path, entry), /invalid coverage count/,
+      `${kind} must reject ${JSON.stringify(invalid)}`);
   }
 });
 
-test('branch hit arrays must retain exactly their declared nonempty locations',t=>{
-  const root=fixture(t);
-  for(const difference of ['empty','short','long']){
-    const data=cover(report()),[entry,key]=counter(data,'b');
-    const arity=entry.branchMap[key].locations.length;
-    entry.b[key]=Array(difference==='empty'?0:difference==='short'?arity-1:arity+1).fill(1);
-    const result=run(root,data);
-    assert.notEqual(result.status,0,'branch location/count arity must agree');
-    assert.match(result.diagnostic,/branch.*arity|branch.*count/i);
+test('branch hit arrays must retain exactly their declared nonempty locations', t => {
+  for (const hits of [[], [1], [1, 1, 1]]) {
+    const entry = sampleEntry();
+    entry.b[0] = hits;
+    assert.throws(() => assertCoverageCounts(entry.path, entry), /invalid coverage branch arity/);
   }
-  const data=cover(report()),[entry,key]=counter(data,'b');
-  entry.branchMap[key].locations=[];entry.b[key]=[];
-  const result=run(root,data);
-  assert.notEqual(result.status,0);assert.match(result.diagnostic,/branch.*arity|branch.*count/i);
+  // Exercise the CLI boundary once, including rejection before the merge.
+  const entry = sampleEntry();
+  entry.branchMap[0].locations = [];
+  entry.b[0] = [];
+  const result = run(fixture(t), {[entry.path]: entry});
+  assert.notEqual(result.status, 0);
+  assert.match(result.diagnostic, /invalid coverage branch arity/);
 });
 
 test('individually safe counts cannot overflow during merge while the safe boundary passes',t=>{

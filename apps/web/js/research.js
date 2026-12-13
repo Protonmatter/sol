@@ -5,6 +5,7 @@ import { TOUR_STEPS } from "./config.js";
 import { controls } from "./dom.js";
 import { clamp } from "./format.js";
 import { renderAll } from "./view.js";
+import { updateRegionList } from "./panels.js";
 import { updateModeButtons } from "./surfaceNavigation.js";
 import { loadState } from "./data.js";
 import { setTimelineFrame, goLive, togglePlay, runLiveEngine, stopPlay, cancelLiveEngine, stepTimeline } from "./timeline.js";
@@ -53,7 +54,7 @@ window.addEventListener("sol:region-selected", (event) => {
   updateModeButtons();
   renderAll();
 });
-document.getElementById("regionSearch")?.addEventListener("input", renderAll);
+document.getElementById("regionSearch")?.addEventListener("input", updateRegionList);
 document.getElementById("retrySnapshot")?.addEventListener("click", async event=>{
   const button = /** @type {HTMLButtonElement} */ (event.currentTarget);
   if(button.disabled) return;

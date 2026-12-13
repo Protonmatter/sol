@@ -8,7 +8,7 @@
     {
       "url": "app.js",
       "path": "app.js",
-      "sha256": "1df02b4f05740e1b8c06c66c77e1cb5f7603b0d302dd700674d1dd57a55bda55"
+      "sha256": "79421681f265c1fce2520202d1360494c1382cd9dc7103a8870300954d0fcedb"
     },
     {
       "url": "js/catalogueLoader.js",
@@ -18,7 +18,7 @@
     {
       "url": "js/config.js",
       "path": "js/config.js",
-      "sha256": "3fa0ef84525d7947f81ec0a7c669d9fd93c7786749e1325af432a90f56d3ddde"
+      "sha256": "96e2a4dd4768e8c4358c9aaa4c47d66046a4c1d28823b906658bb2a71d86273f"
     },
     {
       "url": "js/domWrites.js",

@@ -373,7 +373,7 @@ export async function orreryHarness(t, options = {}) {
     // the shared, frozen production inventory or replacing its date logic.
     resolveImport: (specifier,url) => url.pathname.endsWith('/referenceImageLoader.js') ? referenceBoundary : url.pathname.endsWith('/frameScheduler.js') ? schedulerBoundary : options.referenceInventory && url.pathname.endsWith('/visualAssetManifest.js')
       ? {visualAssetManifest:options.referenceInventory}
-      : options.referenceInventory && url.pathname.endsWith('/planetAppearance.js') ? undefined
+      : options.referenceInventory && /\/(planetAppearance|visualAssets)\.js$/.test(url.pathname) ? undefined
       : illustrativeBoundary && url.pathname.endsWith('/illustrativeAppearance.js') ? illustrativeBoundary : options.solarAtlas && url.pathname.endsWith('/solarAssetLoader.js')
       ? {loadSolarAtlas:typeof options.solarAtlas==='function'?options.solarAtlas:async()=>({width:2048,height:1024,close(){}})}
       : options.terrainMesh && url.pathname.endsWith('/terrainWorkerClient.js')

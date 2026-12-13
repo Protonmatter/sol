@@ -26,23 +26,30 @@ if (!fs.existsSync(c8)) {
   throw new Error("missing locked dev dependencies; run npm ci");
 }
 
-const tests = fs.readdirSync(path.join(ROOT, "tests", "web"))
-  .filter((name) => name.endsWith(".test.mjs"))
-  .sort()
-  .map((name) => path.join("tests", "web", name));
-
+const gateDirectory = argument("from-node-gate", null);
 const args = [
   c8,
   "--all",
-  "--clean",
   "--reporter=json",
   `--reports-dir=${outputDirectory}`,
   ...absoluteRuntimeModules().map((file) => `--include=${repositoryRelative(file)}`),
-  process.execPath,
-  "--experimental-vm-modules",
-  "--test",
-  ...tests,
 ];
+if (gateDirectory !== null) {
+  // CI runs the fixed Node-only gate immediately before this step in a clean
+  // checkout. Never guess which invocation to use in a shared output folder.
+  const directories = fs.readdirSync(gateDirectory, {withFileTypes: true})
+    .filter(entry => entry.isDirectory() && entry.name.startsWith("raw-"));
+  if (directories.length !== 1) throw new Error("expected exactly one Node gate raw coverage directory");
+  const raw = path.resolve(gateDirectory, directories[0].name);
+  if (!fs.readdirSync(raw).some(file => file.endsWith(".json"))) throw new Error("empty Node gate raw coverage");
+  args.push(`--temp-directory=${raw}`, "report");
+} else {
+  const tests = fs.readdirSync(path.join(ROOT, "tests", "web"))
+    .filter((name) => name.endsWith(".test.mjs"))
+    .sort()
+    .map((name) => path.join("tests", "web", name));
+  args.push("--clean", process.execPath, "--experimental-vm-modules", "--test", ...tests);
+}
 
 const result = spawnSync(process.execPath, args, {
   cwd: ROOT,

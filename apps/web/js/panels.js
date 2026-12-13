@@ -1,11 +1,11 @@
 // DOM text / panel updates driven by the current snapshot.
 
 import { store } from "./store.js";
-import { MODE_COPY, APPLICATION_COPY, STAGE_PLAIN, SIGNAL_TERMS, LEGEND_TERMS } from "./config.js";
+import { MODE_COPY, APPLICATION_COPY, SIGNAL_TERMS, LEGEND_TERMS } from "./config.js";
 import { text, textWithTitle, setPill } from "./dom.js";
 import { auroraAssessment } from "./aurora.js";
 import { syncObjectRows, matchesObject } from "./objectBrowser.js";
-import { stageFromActivity, plural, number, numberOrNa, compactNumberOrNa, humanizeId, formatUtc } from "./format.js";
+import { stageFromActivity, number, numberOrNa, compactNumberOrNa, humanizeId, formatUtc } from "./format.js";
 import { assessFeedFreshness } from "./presentationState.js";
 import {
   fieldValues, meanField, selectedRegion, visibleLayers, visibleLayerSummary,
@@ -78,7 +78,6 @@ function updateStageRail() {
 }
 
 function updateSnapshotSummary(brMax, confidenceMean) {
-  const regions = store.state.active_regions || [];
   const stage = store.state.learning?.cycle_stage || stageFromActivity(store.state.run?.activity_index || 0);
   const visible = visibleLayerSummary();
   const dataLabel = dataStateLabel();
@@ -225,7 +224,7 @@ function updateSelectionText() {
 }
 
 // Keyed native controls preserve actual focus identity during data refreshes.
-function updateRegionList() {
+export function updateRegionList() {
   const list = document.getElementById("regionList");
   if (!list) return;
   const regions = store.state.active_regions || [];

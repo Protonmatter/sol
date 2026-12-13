@@ -572,16 +572,19 @@ function selectObject(name) {
   if (typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("sol:object-selected", {detail:{surface:"sky",objectId:name}}));
 }
 function updateList(snap) {
+  updateRows(snap);
+  updateSelectedFacts(snap);
+}
+function updateRows(snap) {
   const list=document.getElementById("skyList");if(!list)return;
   const rows=skyRows(snap.bodies,query,group,selectedName);
   syncObjectRows(list,rows,selectObject);
   const count=document.getElementById("skyResultCount");
   if(count)count.textContent=`${rows.filter(r=>!r.hidden).length} matching objects; ${snap.bodies.filter(b=>b.alt_deg>0).length} geometrically above, ${snap.bodies.filter(b=>b.alt_deg<=0).length} at/below horizon. Selection is retained when filtered out.`;
-  updateSelectedFacts(snap);
 }
 for(const id of ["skySearch","skyFilter"])document.getElementById(id)?.addEventListener(id==="skySearch"?"input":"change",()=>{
   query=skyInput("skySearch")?.value||"";group=skyInput("skyFilter")?.value||"all";
-  if(lastSnap)updateList(lastSnap);
+  if(lastSnap)updateRows(lastSnap);
 });
 
 function redraw() { if (lastSnap) drawDome(lastSnap); }

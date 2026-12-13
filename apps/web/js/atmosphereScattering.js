@@ -1,7 +1,6 @@
 // Camera-specific bounded scattering only. Scientific profiles and the original
 // transfer integrator remain authoritative; interpolation admission is separate.
 import {ATMOSPHERE_RENDER_GLSL,ATMOSPHERE_RENDER_FS} from './atmosphereColumnField.js';
-import {ATMOSPHERE_UNIFORMS,setAtmosphereUniforms} from './atmosphereOptics.js';
 
 export const SCATTERING_MAX_EVALUATIONS=65536;
 export const SCATTERING_MAX_RESIDENT=2;

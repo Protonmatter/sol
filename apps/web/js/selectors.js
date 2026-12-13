@@ -7,7 +7,7 @@ import { solarRegionFacts } from "./solarRegionFacts.js";
 import { assessFeedFreshness } from "./presentationState.js";
 import {
   number, numberOrNa, compactNumberOrNa, plural, countBy, formatCounts,
-  readableMode, humanizeId, complexityLabel
+  readableMode, humanizeId
 } from "./format.js";
 
 export function fieldValues(id) {
@@ -32,7 +32,6 @@ export function selectedRegion() {
 }
 
 export function visibleLayers() {
-  const layerMap = new Map((store.state.layers || []).map((layer) => [layer.id, layer]));
   const out = [];
   // The base solar image: the chosen wavelength channel, or the synthetic model.
   if (store.presentation?.sourceKind === "synthetic" || store.wavelength === "model") {

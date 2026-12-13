@@ -9,7 +9,7 @@ import vm from 'node:vm';
 // particular, preserve the order of its pre-open read, clicks and assertions.
 function timelineDisclosureCheck(mutateOpen){
   const source=fs.readFileSync(new URL('../../tools/experience_validation.mjs',import.meta.url),'utf8');
-  const start=source.indexOf('  await page.click("#panelToggle");'),end=source.indexOf('  await page.click("#focusToggle");',start);
+  const start=source.indexOf('  const timelineModelState='),end=source.indexOf('  await page.click("#focusToggle");',start);
   assert.ok(start>0&&end>start);
   const state={wavelength:'model',timelineIndex:-1,playTimer:0,liveEngineRun:false,bundle:{id:'fixed'}},layout={open:false,active:''};
   let opened=false;

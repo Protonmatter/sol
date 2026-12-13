@@ -180,7 +180,7 @@ try {
     evidenceVisible: ["viewSource", "viewTime", "readinessState", "ingestState"].every(id => document.getElementById(id).getBoundingClientRect().height > 0),
   }));
   assert.deepEqual(initialWorkspace, {inspectorHidden:true,inspectorInert:true,inspectorExpanded:"false",timelineHidden:true,timelineExpanded:"false",evidenceVisible:true});
-  for (const width of [1440, 390, 320]) {
+  for (const width of [1440, 1099, 390, 320]) {
     await page.setViewport({width,height:900});
     const initialReflow = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth > innerWidth + 1,
@@ -190,6 +190,16 @@ try {
     }));
     assert.deepEqual(initialReflow, {overflow:false,clipped:[]}, `${width}: initial destination and disclosure controls reflow`);
     await page.screenshot({path:path.join(out,`workspace-initial-${width}.png`),fullPage:true});
+    if (width <= 1099) {
+      await page.click("#panelToggle");
+      const focusedAndVisible = id => page.$eval('#' + id, node => {
+        const r = node.getBoundingClientRect();
+        return document.activeElement === node && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+      });
+      assert.ok(await focusedAndVisible('inspectorClose'), `${width}: opened inspector is in view`);
+      await page.keyboard.press('Enter');
+      assert.ok(await focusedAndVisible('panelToggle'), `${width}: keyboard close returns to the trigger`);
+    }
   }
   await page.setViewport({width:1440,height:900});
   await page.click("#panelToggle");

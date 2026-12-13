@@ -40,8 +40,7 @@
     "js/atmosphereIncidentManifest.js": [],
     "js/atmosphereOptics.js": [],
     "js/atmosphereScattering.js": [
-      "js/atmosphereColumnField.js",
-      "js/atmosphereOptics.js"
+      "js/atmosphereColumnField.js"
     ],
     "js/atmosphereShaders.js": [],
     "js/aurora.js": [],
@@ -149,7 +148,9 @@
     ],
     "js/moons.js": [],
     "js/moonshadows.js": [],
-    "js/objectBrowser.js": [],
+    "js/objectBrowser.js": [
+      "js/domWrites.js"
+    ],
     "js/observationBoot.js": [
       "js/observationMedia.js"
     ],
@@ -164,7 +165,6 @@
       "js/atmosphereIncident.js",
       "js/atmosphereOptics.js",
       "js/atmosphereScattering.js",
-      "js/atmosphereShaders.js",
       "js/bodyData.js",
       "js/catalogueDemand.js",
       "js/catalogueLoader.js",
@@ -318,6 +318,7 @@
       "js/data.js",
       "js/dom.js",
       "js/format.js",
+      "js/panels.js",
       "js/researchView.js",
       "js/seriesModel.js",
       "js/store.js",
