@@ -443,6 +443,12 @@ already rendered for a newer valid epoch.
 Sky groups use geometric altitude strictly greater than zero, not refraction. Invalid
 observer/time input is rejected rather than clamped; device civil timezone or UTC is
 explicit and observer timezone is not inferred.
+[My Sky planning](rfcs/0012-my-sky-planning.md) MUST identify the displayed
+observer and time zone above the dome. Location storage requires an explicit save.
+Forget removes the saved observer and resets the map to the New York example.
+The selected object's peak uses its calculated transit in the displayed mean-solar
+day. A jump requests the exact instant through the current provider. Pending,
+unavailable or retained events cannot start jumps. Now resumes live updates.
 Live Sky admission MUST reconcile geometric horizontal and topocentric equatorial
 directions using the declared sidereal angle and polar-motion-corrected latitude.
 The consistency limit is one arcminute in unit-vector angular separation, plus a

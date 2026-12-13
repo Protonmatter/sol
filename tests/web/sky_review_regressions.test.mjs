@@ -7,7 +7,7 @@ import { fetchServerSky, BODY_INDEX, SERVER_BASE } from "../../apps/web/js/skyEn
 import { createSkyWorkerClient } from "../../apps/web/js/skyWorkerClient.js";
 import { validateSkyWork } from "../../apps/web/js/skyLimits.js";
 import { SkyConsent, makeSkyPreview, parseSkyLink } from "../../apps/web/js/skyPrivacy.js";
-import { skyRows, parseSkyTime, formatSkyTimeInput } from "../../apps/web/js/skyPresentation.js";
+import { skyRows, parseSkyTime, formatSkyTimeInput, skyPeakUnix, formatSkyInstant } from "../../apps/web/js/skyPresentation.js";
 import { syncObjectRows } from "../../apps/web/js/objectBrowser.js";
 import { constellationFrame, altAz } from "../../apps/web/js/skyFrame.js";
 import { layoutLabels } from "../../apps/web/js/labelLayout.js";
@@ -71,6 +71,7 @@ async function skyHarness(t, { basePath = "/sol/", stamped = false, href = "http
   const drawing = canvas ? canvasRecorder() : null;
   let focused = null;
   const node = (id = "") => ({
+    replaceChildren(...children) { this.children = children; },
     id, textContent: "", value: "", hidden: false, children: [], attributes: {}, dataset: {}, style: {}, listeners: new Map(),
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 180, height: 100 }),
     classList: { toggle() {} },
@@ -87,11 +88,13 @@ async function skyHarness(t, { basePath = "/sol/", stamped = false, href = "http
     focus() { focused = this; },
     select() { this.selectionStart = 0; this.selectionEnd = this.value.length; },
   });
-  for (const id of ["skyGeo", "skySet", "skyLat", "skyLon", "skyElev", "skyLocLabel", "skyInputError",
+  for (const id of ["skyGeo", "skySet", "skySave", "skyForget", "skyStorageStatus",
+    "skyObserver", "skyClock", "skyPeak", "skyPeakInfo", "skyPosition", "skyResume", "skyFind", "skyMatches", "skyMatchCount", "skyLat", "skyLon", "skyElev", "skyLocLabel", "skyInputError",
     "skyProvenance", "skyShare", "skyShareConfirm", "skyShareCancel", "skySharePreview", "skySharePreviewText",
     "skyProviderLocal", "skyProviderServer", "skyConsent", "skyConsentText", "skyConsentAllow", "skyConsentDeny", "skyConsentRevoke"]) {
     nodes.set(id, node(id));
   }
+  nodes.get("skyMatches").ownerDocument = { createElement: () => node() };
   nodes.get("skySharePreview").hidden = true;
   nodes.get("skyConsent").hidden = true;
   if (controls) for (const id of ["skyTimeMode", "skyTime", "skyNow", "skyTimeLabel", "skyAccuracy", "skySearch", "skyFilter", "skyExport", "skySelectedFacts", "skyResultCount"])
@@ -114,6 +117,7 @@ async function skyHarness(t, { basePath = "/sol/", stamped = false, href = "http
     localStorage: {
       getItem(key) { return key === "sol-sky-observer" ? storedObserver : key === "sol-sky-provider" ? savedProvider : null; },
       setItem(key, value) { saved.set(key, value); },
+      removeItem(key) { saved.delete(key); },
     },
     document: { getElementById: id => nodes.get(id) || null, createElement: () => node(), body: node("body") },
     window: { SOL_EPHEMERIS_SERVER: recipientBase, innerWidth: 640, innerHeight: 640, devicePixelRatio,
@@ -127,7 +131,7 @@ async function skyHarness(t, { basePath = "/sol/", stamped = false, href = "http
       },
       setTimer: () => 1, clearTimer() {},
     }),
-    validateSkyWork, SkyConsent, makeSkyPreview, parseSkyLink, skyRows, parseSkyTime, formatSkyTimeInput,
+    validateSkyWork, SkyConsent, makeSkyPreview, parseSkyLink, skyRows, parseSkyTime, formatSkyTimeInput, skyPeakUnix, formatSkyInstant,
     syncObjectRows, layoutLabels, constellationFrame, altAz, CONSTELLATIONS, epochAccuracyAtUnix, renderedEpochLabel, resolveSkyPresentation,
     assertEphemerisSnapshotV3, mergeLocalEvents,
   });
@@ -323,6 +327,9 @@ test("a geolocation success after the live minute refresh updates the observer a
   assert.equal(h.store.sky.observer.lon, -76.54321);
   assert.equal(h.store.sky.observer.elev, 123.5);
   assert.doesNotMatch(h.nodes.get("skyLocLabel").textContent, /Locating/);
+  assert.equal(h.saved.has("sol-sky-observer"), false);
+  assert.equal(h.nodes.get("skyLat").value, "12.345678");
+  h.click("skySave");
   assert.equal(JSON.parse(h.saved.get("sol-sky-observer")).lat, 12.345678);
 });
 
@@ -463,7 +470,7 @@ test("time controls reject invalid instants, disclose timezone, and Now clears f
   assert.match(h.nodes.get("skyTimeLabel").textContent, /device civil timezone, not observer timezone/);
   let prevented = false; h.nodes.get("skyLat").value = "0"; h.nodes.get("skyLon").value = "0"; h.nodes.get("skyElev").value = "0";
   h.nodes.get("skyElev").listeners.get("keydown")({ key: "Enter", preventDefault() { prevented = true; } });
-  assert.equal(prevented, true); assert.equal(h.store.sky.observer.label, "Set location");
+  assert.equal(prevented, true); assert.equal(h.store.sky.observer.label, "Temporary location");
 });
 
 test("precision readout retains the rendered snapshot epoch after a failed distant-date request", async t => {
@@ -733,4 +740,143 @@ test('faint twilight stars are not hit targets and a hidden star draws no daytim
   const before=d.drawing.strokes.filter(s=>s.path.length>2).length;
   d.nodes.get('skyList').children.find(row=>row.dataset.objectId==='Sirius').click();
   assert.equal(d.drawing.strokes.filter(s=>s.path.length>2).length,before,'a daytime-hidden star draws no trajectory');
+});
+
+test("only an explicit save persists a location, including after provider and shared-link changes", async t => {
+  const h = await skyHarness(t, { href: "https://example.invalid/#sky=4,5,1782872027,6" });
+  h.click("skyProviderLocal");
+  assert.equal(h.saved.has("sol-sky-observer"), false);
+  const fill = (lat, lon, elev) => {
+    for (const [id, value] of Object.entries({skyLat: lat, skyLon: lon, skyElev: elev})) h.nodes.get(id).value = String(value);
+  };
+  fill(91, 20, 10);
+  h.click("skySave");
+  assert.equal(h.saved.has("sol-sky-observer"), false);
+  fill(10, 20, 30);
+  h.click("skySave");
+  const saved = h.saved.get("sol-sky-observer");
+  assert.deepEqual(JSON.parse(saved), { lat: 10, lon: 20, elev: 30 });
+  fill(40, 50, 60);
+  h.click("skySet");
+  h.click("skyProviderLocal");
+  assert.equal(h.store.sky.observer.lat, 40);
+  assert.equal(h.saved.get("sol-sky-observer"), saved);
+  h.click("skyGeo");
+  h.click("skyForget");
+  h.positions[0].success(locationResult);
+  assert.equal(h.saved.has("sol-sky-observer"), false);
+  assert.equal(h.nodes.get("skyLat").value, "");
+  assert.match(h.store.sky.observer.label, /New York example/);
+  assert.equal(h.location.hash, "");
+});
+
+test("blocked storage reports unsuccessful saves and removals without blocking local use", async t => {
+  const h = await skyHarness(t);
+  h.context.localStorage.setItem = h.context.localStorage.removeItem = () => { throw new Error("Blocked"); };
+  for (const id of ["skyLat", "skyLon", "skyElev"]) h.nodes.get(id).value = "0";
+  h.click("skySave");
+  await h.publishSnapshot();
+  assert.match(h.nodes.get("skyStorageStatus").textContent, /could not save/i);
+  assert.doesNotMatch(h.store.sky.observer.label, /saved/i);
+  h.click("skyForget");
+  assert.match(h.nodes.get("skyStorageStatus").textContent, /could not remove/i);
+});
+
+test("forget clears the displayed coordinates, pending share and cached objects before recomputing", async t => {
+  const h = await skyHarness(t, { controls: true, canvas: true, href: "https://example.invalid/" + capturedHash });
+  await h.publishSnapshot();
+  h.click("skyShare");
+  h.click("skyForget");
+  assert.equal(h.location.hash, "");
+  assert.equal(h.context.window.__skyDebug().snap, null);
+  assert.equal(h.store.sky.overview.snapshot, null);
+  assert.equal(h.nodes.get("skySharePreview").hidden, true);
+  assert.equal(h.nodes.get("skySharePreviewText").textContent, "");
+  assert.equal(h.nodes.get("skyList").children.length, 0);
+  assert.equal(h.nodes.get("skyPeak").disabled, true);
+  assert.equal(h.workers.at(-1).sent.payload.lat, 40.71);
+});
+
+test("quick search selects Saturn, submits the exact peak instant once and resumes live time", async t => {
+  const h = await skyHarness(t, { controls: true, canvas: true, href: "https://example.invalid/" + capturedHash });
+  await h.publishSnapshot();
+  const search = h.nodes.get("skyFind"), matches = h.nodes.get("skyMatches");
+  search.value = "missing";
+  search.listeners.get("input")();
+  assert.match(h.nodes.get("skyMatchCount").textContent, /No match/);
+  search.value = "sAtur";
+  search.listeners.get("input")();
+  assert.equal(matches.children.length, 1);
+  matches.children[0].click();
+  assert.equal(h.context.window.__skyDebug().selectedName, "Saturn");
+  assert.equal(search.value, "");
+  assert.equal(h.focused(), search);
+  const saturn = snapshot.bodies.find(b => b.name === "Saturn");
+  const peak = saturn.events.transit;
+  assert.match(h.nodes.get("skyPosition").textContent, new RegExp("Saturn.*" + saturn.compass));
+  assert.match(h.nodes.get("skyPeakInfo").textContent, /86.6°/);
+  h.click("skyPeak");
+  const requested = h.workers.at(-1).sent.payload;
+  assert.equal(requested.unix, (peak.jd - 2440587.5) * 86400);
+  assert.equal(h.location.hash, "");
+  assert.equal(h.nodes.get("skyPeak").disabled, true);
+  h.click("skyPeak");
+  assert.equal(h.workers.at(-1).sent.payload, requested);
+  h.click("skyResume");
+  assert.equal(h.store.sky.chosenUnix, null);
+  await h.publishSnapshot();
+  assert.match(h.nodes.get("skyClock").textContent, /Live/);
+  assert.equal(h.nodes.get("skyPeak").disabled, false);
+});
+
+test("missing or retained peaks never authorize navigation", async t => {
+  const h = await skyHarness(t, { controls: true });
+  const missing = structuredClone(snapshot);
+  Object.assign(missing.bodies.find(b => b.name === "Moon").events.transit,
+    {jd:null, altitude_deg:null, calculation_status:"calculated", occurrence_status:"none_in_window"});
+  await h.publishSnapshot(missing);
+  assert.match(h.nodes.get("skyPeakInfo").textContent, /none in local/);
+  assert.equal(h.nodes.get("skyPeak").disabled, true);
+  h.click("skyPeak");
+  assert.equal(h.store.sky.chosenUnix, null);
+  h.tick();
+  await h.publishSnapshot();
+  const before = h.nodes.get("skyObserver").textContent;
+  for (const id of ["skyLat", "skyLon", "skyElev"]) h.nodes.get(id).value = "12";
+  h.click("skySet");
+  assert.equal(h.nodes.get("skyObserver").textContent, before);
+  const worker = h.workers.at(-1);
+  worker.onmessage({ data: { ...worker.sent, type: "error", error: {code:"engine_failed", message:"unavailable"} } });
+  await new Promise(setImmediate);
+  assert.equal(h.nodes.get("skyObserver").textContent, before);
+  assert.equal(h.nodes.get("skyPeak").disabled, true);
+  h.click("skyPeak");
+  assert.equal(h.store.sky.chosenUnix, null);
+});
+
+test("a location change revokes remote consent and cancels any older provider response", async t => {
+  const requests = [];
+  let resolve;
+  t.mock.method(globalThis, "fetch", url => {
+    requests.push(url);
+    return new Promise(done => { resolve = done; });
+  });
+  const h = await skyHarness(t, {recipientBase:"https://recipient.invalid"});
+  await h.publishSnapshot();
+  h.click("skyProviderServer");
+  h.click("skyConsentAllow");
+  assert.equal(requests.length, 1);
+  h.click("skyGeo");
+  h.positions[0].success(locationResult);
+  assert.equal(h.store.sky.provider, "local");
+  assert.equal(h.saved.get("sol-sky-provider"), "local");
+  assert.equal(h.saved.has("sol-sky-observer"), false);
+  assert.equal(h.workers.at(-1).sent.payload.lat, locationResult.coords.latitude);
+  resolve(new Response(JSON.stringify(snapshot)));
+  await new Promise(setImmediate);
+  assert.equal(h.store.sky.presentation.actualProvider, "local");
+  assert.equal(requests.length, 1);
+  h.click("skyProviderServer");
+  assert.equal(h.nodes.get("skyConsent").hidden, false);
+  assert.equal(requests.length, 1);
 });

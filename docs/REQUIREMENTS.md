@@ -1,7 +1,7 @@
 # Requirements and traceability
 
 Status: current  
-Updated: 2026-11-06
+Updated: 2026-12-13
 
 `requirements.json` is the machine-readable source of truth. Each record connects a
 normative statement to its governing specification, implementation, verification, and CI
@@ -22,6 +22,7 @@ unrecognized status, and incomplete workflow enforcement.
 | `SOL-UX-002` | Accessible names, keyboard parity, focus, and non-canvas alternatives |
 | `SOL-UX-003` | Visible status, error recovery, fallback, and user control |
 | `SOL-UX-004` | Layered workspace with persistent essential state and contextual disclosure |
+| `SOL-UX-005` | Visible Sky observer and time zone, opt-in saving, search and peak altitude |
 | `SOL-PRIV-001` | On-device location by default and consent before remote transmission |
 | `SOL-TEST-001` | Lowest-useful-layer tests plus boundary-level regression coverage |
 | `SOL-COV-001` | At least 90% Rust, Python, and whole-web line coverage |
@@ -58,7 +59,7 @@ unrecognized status, and incomplete workflow enforcement.
 The [November appearance audit](APPEARANCE_TRACEABILITY_20261106.md) maps all three
 appearance statements to current local implementation, focused tests and retained
 rendering evidence. Their registry status is now `implemented` under the local
-definition above; all 27 current records have that status. RFCs 0007, 0009 and 0010
+definition above; all 27 records at the time of that audit have that status. RFCs 0007, 0009 and 0010
 remain Draft under the separate decision/acceptance process. Browser probes run in
 the Coverage workflow's JavaScript job, which is now listed alongside the CI web
 job. Physical-device, manual, hosted-current-source and served acceptance remain
