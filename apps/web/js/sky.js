@@ -590,7 +590,11 @@ function updatePlanner() {
     : event ? `Peak altitude · ${eventLabel(event)}` : "Peak altitude unavailable");
   const jump = skyInput("skyPeak");
   if (jump) {
-    jump.disabled = !canJump() || peak === null || atPeak;
+    const unavailable = !canJump() || peak === null || atPeak;
+    // Native disabled drops keyboard focus. Keep the focused control in place
+    // during a refresh. The click handler also checks the current snapshot.
+    jump.disabled = unavailable && !(computingSnapshot && document.activeElement === jump);
+    jump.setAttribute("aria-disabled", String(unavailable));
     setSkyText("skyPeak", atPeak ? "At peak altitude" : "Jump to peak altitude");
   }
 }
@@ -691,6 +695,7 @@ function applyObserver(next, message) {
 
 document.getElementById("skyGeo")?.addEventListener("click", () => {
   const generation = ++geolocationGen;
+  setSkyText("skyStorageStatus", "");
   if (!navigator.geolocation) {
     setSkyText("skyLocLabel", "This browser has no geolocation. Enter coordinates manually.");
     return;
@@ -701,7 +706,7 @@ document.getElementById("skyGeo")?.addEventListener("click", () => {
       if (!active || generation !== geolocationGen) return;
       const position = {lat:coords.latitude, lon:coords.longitude, elev:coords.altitude ?? 0};
       try { validateSkyWork({operation:"snapshot", ...position, unix:currentUnix()}); }
-      catch (error) { setLocLabel(); inputError(error.message); return; }
+      catch (error) { setLocLabel(); setSkyText("skyStorageStatus", error.message); return; }
       fillCoordinates(position.lat, position.lon, position.elev);
       applyObserver({...position, label:"Your device location"}, "Used once. Save on this device to keep these coordinates.");
     },
@@ -718,7 +723,11 @@ function useCoordinates(save) {
   try {
     if (values.some(v => !v)) throw new Error("Enter latitude, longitude and elevation. Empty values are not zero.");
     validateSkyWork({operation:"snapshot", lat, lon, elev, unix:currentUnix()});
-  } catch (error) { inputError(error.message); return; }
+  } catch (error) {
+    // The form owns this feedback. Completing a snapshot must not erase it.
+    setSkyText("skyStorageStatus", error.message);
+    return;
+  }
   let label = "Temporary location", message = "Using these coordinates for this visit.";
   if (save) {
     try {
@@ -755,7 +764,14 @@ document.getElementById("skyForget")?.addEventListener("click", () => {
 
 // Enter always uses the coordinates once, without saving.
 for (const id of ["skyLat", "skyLon", "skyElev"]) {
-  document.getElementById(id)?.addEventListener("keydown", (event) => {
+  const field = skyInput(id);
+  field?.addEventListener("input", () => {
+    // Invalidate both callbacks as soon as editing starts, before Save or Use once.
+    ++geolocationGen;
+    setLocLabel();
+    setSkyText("skyStorageStatus", "");
+  });
+  field?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
       document.getElementById("skySet")?.click();

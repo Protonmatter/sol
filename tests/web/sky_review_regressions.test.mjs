@@ -119,7 +119,7 @@ async function skyHarness(t, { basePath = "/sol/", stamped = false, href = "http
       setItem(key, value) { saved.set(key, value); },
       removeItem(key) { saved.delete(key); },
     },
-    document: { getElementById: id => nodes.get(id) || null, createElement: () => node(), body: node("body") },
+    document: { get activeElement() { return focused; }, getElementById: id => nodes.get(id) || null, createElement: () => node(), body: node("body") },
     window: { SOL_EPHEMERIS_SERVER: recipientBase, innerWidth: 640, innerHeight: 640, devicePixelRatio,
       dispatchEvent() {}, setInterval(callback) { intervals.set(1, callback); return 1; }, clearInterval(id) { intervals.delete(id); } },
     fetchServerSky, BODY_INDEX, SERVER_BASE, deploymentBasePath:stamped?basePath:"__SOL_BASE_PATH__",
@@ -347,6 +347,68 @@ test("a newer geolocation request owns both success and failure callbacks", asyn
   }
 });
 
+test("editing any coordinate supersedes pending device success and failure before submission", async t => {
+  for (const [id, key] of [["skyLat", "lat"], ["skyLon", "lon"], ["skyElev", "elev"]]) {
+    const h = await skyHarness(t);
+    for (const result of ["success", "failure"]) {
+      h.click("skyGeo");
+      const field = h.nodes.get(id);
+      field.value = "23";
+      field.listeners.get("input")();
+      const label = h.nodes.get("skyLocLabel").textContent;
+      assert.doesNotMatch(label, /Locating/);
+      h.positions.at(-1)[result](locationResult);
+      assert.equal(field.value, "23");
+      assert.equal(h.nodes.get("skyLocLabel").textContent, label);
+      assert.equal(h.store.sky.observer[key], 0);
+    }
+    h.click("skySave");
+    assert.equal(JSON.parse(h.saved.get("sol-sky-observer"))[key], 23);
+  }
+});
+
+test("invalid saves replace old success feedback and survive unrelated snapshot completions", async t => {
+  const h = await skyHarness(t);
+  const status = h.nodes.get("skyStorageStatus"), lat = h.nodes.get("skyLat");
+  h.click("skySave");
+  assert.match(status.textContent, /Saved on this device/);
+  const saved = h.saved.get("sol-sky-observer");
+  lat.value = "91";
+  lat.listeners.get("input")();
+  assert.equal(status.textContent, "");
+  h.click("skySave");
+  assert.match(status.textContent, /bounds/);
+  await h.publishSnapshot(); // completion from the earlier valid save
+  h.tick();
+  await h.publishSnapshot();
+  assert.match(status.textContent, /bounds/);
+  assert.equal(h.saved.get("sol-sky-observer"), saved);
+  lat.value = "12";
+  lat.listeners.get("input")();
+  assert.equal(status.textContent, "");
+  h.click("skySet");
+  assert.equal(h.store.sky.observer.lat, 12);
+});
+
+test("a live update preserves peak-button focus without accepting a stale jump or stealing focus back", async t => {
+  const h = await skyHarness(t);
+  await h.publishSnapshot();
+  const jump = h.nodes.get("skyPeak");
+  jump.focus();
+  h.tick();
+  assert.equal(jump.disabled, false, "native disabled would blur the focused button");
+  assert.equal(jump.attributes["aria-disabled"], "true");
+  h.click("skyPeak");
+  assert.equal(h.store.sky.chosenUnix, null);
+  await h.publishSnapshot();
+  assert.equal(h.focused(), jump);
+  assert.equal(jump.attributes["aria-disabled"], "false");
+  h.tick();
+  h.nodes.get("skyFind").focus();
+  await h.publishSnapshot();
+  assert.equal(h.focused(), h.nodes.get("skyFind"));
+});
+
 test("manual coordinates supersede a pending geolocation callback without stale error feedback", async t => {
   for (const result of ["success", "failure"]) {
     const h = await skyHarness(t);
@@ -537,7 +599,7 @@ test("missing geolocation and invalid device coordinates leave the observer inta
   const h = await skyHarness(t);
   const original = JSON.stringify(h.store.sky.observer);
   h.click("skyGeo"); h.positions[0].success({ coords: { latitude: 91, longitude: 0, altitude: 0 } });
-  assert.equal(JSON.stringify(h.store.sky.observer), original); assert.match(h.nodes.get("skyInputError").textContent, /Observer outside supported bounds/);
+  assert.equal(JSON.stringify(h.store.sky.observer), original); assert.match(h.nodes.get("skyStorageStatus").textContent, /Observer outside supported bounds/);
   h.context.navigator.geolocation = undefined; h.click("skyGeo");
   assert.match(h.nodes.get("skyLocLabel").textContent, /no geolocation/);
   assert.equal(JSON.stringify(h.store.sky.observer), original);

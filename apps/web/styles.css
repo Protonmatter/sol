@@ -2075,7 +2075,7 @@ body[data-surface="sky"][data-view-initialized="true"] #skyPlanner {
 }
 #skyPlanner button:hover:enabled, #skyPlanner button:focus-visible { border-color: #eac385; }
 #skyPlanner #skyPeak { color: #241b0d; background: #f2d39a; border-color: #f2d39a; font-weight: 600; }
-#skyPlanner #skyPeak:hover:enabled { background: #ffe5b7; }
+#skyPlanner #skyPeak:hover:enabled:not([aria-disabled="true"]) { background: #ffe5b7; }
 #skyPlanner #destinationLocation { flex: none; }
 #skyFind { width: 100%; background: #070e17; cursor: text; font-size: 1rem; }
 #skyFind::placeholder { color: #a7bdd6; }
@@ -2099,8 +2099,8 @@ body[data-surface="sky"][data-view-initialized="true"] #skyPlanner {
   /* Leave room for the inspector exit when the location shortcut focuses latitude. */
   #skyLat { scroll-margin-block-start: 6rem; }
 }
-#skyPlanner #skyPeak:disabled { color: #d1dce9; background: #132031; border-color: #43566d; opacity: 1; }
-#skyPlanner #skyPeak:disabled + #skyResume { color: #f5d9a7; border-color: #d6b275; }
+#skyPlanner #skyPeak:is(:disabled, [aria-disabled="true"]) { color: #d1dce9; background: #132031; border-color: #43566d; opacity: 1; }
+#skyPlanner #skyPeak:is(:disabled, [aria-disabled="true"]) + #skyResume { color: #f5d9a7; border-color: #d6b275; }
 #skyInputError:empty { display: none; }
 @media (max-width: 520px) {
   body[data-surface="sky"] .workspace-actions button { font-size: .8125rem; padding: .45rem .4rem; }

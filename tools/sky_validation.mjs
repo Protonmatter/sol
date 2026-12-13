@@ -87,10 +87,19 @@ try {
   assert.equal(await page.evaluate(()=>window.__skyDebug().selectedName),"Saturn");
   assert.equal(await page.$eval("#viewInspector",n=>n.hidden),true);
   assert.match(await page.$eval("#skyClock",n=>n.textContent),/device/i);
-  const peak=await page.evaluate(()=>window.__skyDebug().snap.bodies.find(b=>b.name==="Saturn").events.transit);
-  assert.ok(Number.isFinite(peak.jd));
   await page.keyboard.press("Tab");
   assert.equal(await page.evaluate(()=>document.activeElement.id),"skyPeak");
+  const refresh=await page.evaluate(async url=>{
+    const module=await import(url), button=document.getElementById("skyPeak");
+    const pending=module.renderSky();
+    const blocked=button.getAttribute("aria-disabled")==="true";
+    button.click();
+    await pending;
+    return {blocked,focused:document.activeElement===button,live:document.getElementById("skyClock").textContent.startsWith("Live")};
+  },moduleUrl);
+  assert.deepEqual(refresh,{blocked:true,focused:true,live:true},"a live refresh keeps keyboard focus and blocks stale peak activation");
+  const peak=await page.evaluate(()=>window.__skyDebug().snap.bodies.find(b=>b.name==="Saturn").events.transit);
+  assert.ok(Number.isFinite(peak.jd));
   await page.keyboard.press("Enter");
   await page.waitForFunction(jd=>Math.abs(window.__skyDebug().snap.time.jd_utc-jd)<1e-9,{timeout:20000},peak.jd);
   assert.equal(await page.evaluate(()=>document.activeElement.id),"skyResume");
@@ -208,7 +217,7 @@ try {
   assert.ok(await page.$eval("#skyList",n=>n.getBoundingClientRect().height<=540),"complete catalogue list has a bounded scroll area");
   const before=await page.evaluate(()=>JSON.stringify(window.__skyDebug().snap));
   await page.$eval("#skyLat",n=>{n.value="91";});await page.$eval("#skyLon",n=>{n.value="0";});await page.click("#skySet");
-  assert.equal(await page.evaluate(()=>JSON.stringify(window.__skyDebug().snap)),before);assert.match(await page.$eval("#skyInputError",n=>n.textContent),/bounds/);
+  assert.equal(await page.evaluate(()=>JSON.stringify(window.__skyDebug().snap)),before);assert.match(await page.$eval("#skyStorageStatus",n=>n.textContent),/bounds/);
   await page.select("#skyTimeMode","utc");assert.match(await page.$eval("#skyTimeLabel",n=>n.textContent),/display in UTC/);
   await page.evaluate(()=>{
     for(const [id,value] of [["skyLat","12.345678"],["skyLon","-76.54321"],["skyElev","123.5"]])document.getElementById(id).value=value;
@@ -307,7 +316,31 @@ try {
   await page.click("#destinationLocation");
   await page.click("#skySave");
   assert.deepEqual(await storedObserver(),{lat:12.345678,lon:-76.54321,elev:123.5});
-  await page.$eval("#skyLat",n=>{n.value="20";});
+  await page.evaluate(()=>{
+    const lat=document.getElementById("skyLat");
+    lat.value="91";
+    lat.dispatchEvent(new Event("input",{bubbles:true}));
+    document.getElementById("skySave").click();
+  });
+  await page.waitForFunction(()=>document.getElementById("skyProvenance").textContent.startsWith("Source: computed on device"));
+  assert.match(await page.$eval("#skyStorageStatus",n=>n.textContent),/bounds/);
+  assert.equal((await storedObserver()).lat,12.345678);
+  // A delayed permission result must leave the in-progress manual edit alone.
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,"geolocation",{configurable:true,value:{
+      getCurrentPosition(success){window.finishLocation=success;}
+    }});
+  });
+  await page.click("#skyGeo");
+  await page.focus("#skyLat");
+  await page.keyboard.press("Home");
+  await page.keyboard.down("Shift");
+  await page.keyboard.press("End");
+  await page.keyboard.up("Shift");
+  await page.keyboard.type("20");
+  await page.evaluate(()=>window.finishLocation({coords:{latitude:10,longitude:20,altitude:30}}));
+  assert.equal(await page.$eval("#skyLat",n=>n.value),"20");
+  assert.equal(await page.$eval("#skyStorageStatus",n=>n.textContent),"");
   await page.click("#skySet");
   await page.waitForFunction(()=>window.__skyDebug().snap.observer.terrestrial_lat_deg===20,{timeout:20000});
   assert.equal((await storedObserver()).lat,12.345678);

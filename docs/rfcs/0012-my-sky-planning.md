@@ -60,6 +60,9 @@ and preserve visibility limits. Disable jumps during updates or after failure.
 - At 320 and 390 pixels the example, time zone and actions precede the map.
 - Search for Saturn, jump to its event, read its direction and return to Now.
 - Missing events, invalid input and stale results cannot move the clock to a guessed time.
+- Manual edits cancel pending device results. Validation feedback survives sky
+  updates and replaces any earlier save confirmation.
+- A live refresh preserves focus on the peak button and blocks stale activation.
 - Reload restores only an explicit save. Forget clears the save and restores the example.
 
 ## Validation
