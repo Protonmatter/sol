@@ -90,7 +90,8 @@ jobs:
         # c8 --all seeds every hand-written runtime module at zero, including modules
         # that Node cannot import because they require the DOM or WebGL. Chromium's
         # execution coverage is merged into this map below.
-        run: node tools/collect_node_coverage.mjs --web-root=build/site
+        # Reuse this job’s fresh V8 capture instead of running the suite twice.
+        run: node tools/collect_node_coverage.mjs --web-root=build/site --from-node-gate=coverage/node-executed
       - name: Headless browser smoke against staged bytes
         run: python tools/browser_smoke.py --web-root build/site
       - name: Chromium execution coverage and WebGL visual assertions
