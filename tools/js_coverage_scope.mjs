@@ -190,3 +190,26 @@ export async function bundleCoverageEntry(entry, declared) {
   converter.applyCoverage(functions);
   return converter.toIstanbul();
 }
+
+// Validate both incoming and merged Istanbul counters, including branch arity.
+export function assertCoverageCounts(file, entry) {
+  for (const [map, counts] of [["statementMap", "s"], ["fnMap", "f"], ["branchMap", "b"]]) {
+    if (!entry[map] || !entry[counts] || typeof entry[map] !== "object" || typeof entry[counts] !== "object"
+      || Array.isArray(entry[map]) || Array.isArray(entry[counts])
+      || JSON.stringify(Object.keys(entry[map]).sort()) !== JSON.stringify(Object.keys(entry[counts]).sort())) {
+      throw new Error(`invalid coverage count map ${counts}: ${file}`);
+    }
+    for (const [key, hits] of Object.entries(entry[counts])) {
+      if (counts === "b") {
+        const locations = entry[map][key]?.locations;
+        if (!Array.isArray(hits) || !Array.isArray(locations) || !locations.length || hits.length !== locations.length) {
+          throw new Error(`invalid coverage branch arity: ${file}`);
+        }
+      }
+      const values = counts === "b" ? hits : [hits];
+      if (values.some(value => !Number.isSafeInteger(value) || value < 0)) {
+        throw new Error(`invalid coverage count ${counts}: ${file}`);
+      }
+    }
+  }
+}
