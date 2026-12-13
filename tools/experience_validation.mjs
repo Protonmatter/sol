@@ -180,7 +180,7 @@ try {
     evidenceVisible: ["viewSource", "viewTime", "readinessState", "ingestState"].every(id => document.getElementById(id).getBoundingClientRect().height > 0),
   }));
   assert.deepEqual(initialWorkspace, {inspectorHidden:true,inspectorInert:true,inspectorExpanded:"false",timelineHidden:true,timelineExpanded:"false",evidenceVisible:true});
-  for (const width of [1440, 390, 320]) {
+  for (const width of [1440, 1099, 390, 320]) {
     await page.setViewport({width,height:900});
     const initialReflow = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth > innerWidth + 1,

@@ -1758,6 +1758,7 @@ body[data-surface="sky"] .solar-runtime, body[data-surface="orrery"] .solar-runt
   .app-header .mode-grid { max-width: none; }
   .stage-band { grid-template-columns: minmax(0, 1fr); grid-template-areas: "visual" "timeline" "inspector"; }
   .control-panel { max-height: none; height: auto; overflow: visible; }
+  #panelToggle { scroll-margin-block: .75rem; }
 }
 @media (max-width: 520px) {
   .app-header { padding: .75rem .65rem; grid-template-columns: minmax(0, 1fr); }
